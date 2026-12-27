@@ -1,0 +1,175 @@
+:root {
+  --violet: #f0eafb;
+  --tone: #e0f2e9;
+  --line: #dae5df;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --violet: #352b48;
+    --tone: #1b4037;
+    --line: #355047;
+  }
+}
+body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+button,
+input,
+textarea {
+  touch-action: manipulation;
+}
+button:focus-visible,
+.MuiButtonBase-root.Mui-focusVisible,
+[tabindex]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+}
+.shell {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 620px;
+  margin: auto;
+  padding-top: env(safe-area-inset-top);
+}
+.frame {
+  padding-inline: max(18px, env(safe-area-inset-left))
+    max(18px, env(safe-area-inset-right));
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 26px;
+  padding-bottom: 20px;
+  gap: 8px;
+}
+main {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  padding-bottom: 12px;
+}
+footer {
+  padding-block: 12px 14px;
+}
+nav {
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+}
+.empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 84%;
+  gap: 10px;
+  text-align: center;
+  padding: 24px 12px;
+}
+.illustration {
+  width: 118px;
+  height: 104px;
+  position: relative;
+  margin: 0 auto 15px;
+}
+.slip {
+  position: absolute;
+  background: var(--violet);
+  border-radius: 20px;
+  width: 78px;
+  height: 88px;
+  top: 7px;
+  left: 8px;
+  transform: rotate(-16deg);
+}
+.slip.front {
+  display: grid;
+  place-items: center;
+  background: var(--tone);
+  top: 9px;
+  left: 32px;
+  transform: rotate(9deg);
+  border: 3px solid var(--paper);
+}
+.tile .MuiAccordionSummary-content {
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 16px 0;
+}
+.tile .MuiAccordionSummary-root {
+  gap: 6px;
+  min-height: 72px;
+}
+.tile .MuiAccordionDetails-root {
+  margin: 0 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.tile svg {
+  flex-shrink: 0;
+}
+.sortable {
+  position: relative;
+}
+.sortable .tile .MuiAccordionSummary-root {
+  padding-left: 45px;
+}
+.handle {
+  position: absolute;
+  left: 1px;
+  top: 14px;
+  touch-action: none;
+  z-index: 1;
+}
+.group {
+  overflow: hidden;
+}
+.group button.row {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 16px;
+  text-align: left;
+  width: 100%;
+  gap: 6px;
+  font-weight: 650;
+}
+.group button + button {
+  border-top: 1px solid var(--line);
+}
+.notes {
+  white-space: pre-wrap;
+}
+input[type="date"],
+input[type="time"] {
+  min-width: 0;
+  min-height: 1.5em;
+}
+@media (max-width: 359px) {
+  .frame {
+    padding-inline: 12px;
+  }
+  .tile .MuiAccordionSummary-content {
+    gap: 7px;
+  }
+}
+@media (max-height: 510px) {
+  header {
+    padding-block: 6px;
+  }
+  footer {
+    padding-block: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

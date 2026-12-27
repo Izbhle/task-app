@@ -1,0 +1,113 @@
+import Dexie, { type Table } from "dexie";
+import { z } from "zod";
+import { schema, empty, type State } from "../domain/model";
+import { RuleError, reconcile } from "../domain/changes";
+
+export type Snapshot = { version: number; data: State };
+export type Change = (s: State, now: number) => void;
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+const conflict = () =>
+  new RuleError(
+    "Daten wurden inzwischen geändert. Bitte neu öffnen und erneut versuchen.",
+  );
+
+// Reverse just the affected records so another action can be undone independently.
+function inverse(before: State, after: State): Change {
+  const ops: Change[] = [];
+  function compare<T extends { id: string }>(get: (s: State) => T[]) {
+    const left = get(before),
+      right = get(after);
+    const oldById = new Map(left.map((i) => [i.id, i]));
+    const newById = new Map(right.map((i) => [i.id, i]));
+    const ids = new Set([...oldById.keys(), ...newById.keys()]);
+    for (const id of ids) {
+      const old = oldById.get(id),
+        changed = newById.get(id);
+      if (same(old, changed)) continue;
+      ops.push((s) => {
+        const list = get(s),
+          current = list.find((i) => i.id === id);
+        if (!same(current, changed)) throw conflict();
+        if (current) list.splice(list.indexOf(current), 1);
+        if (old) list.splice(left.indexOf(old), 0, structuredClone(old));
+      });
+    }
+  }
+  compare((s) => s.tasks);
+  compare((s) => s.goals);
+  compare((s) => s.history);
+  compare((s) => s.profiles);
+  compare((s) => s.places);
+  if (!same(before.selected, after.selected))
+    ops.push((s) => {
+      if (same(s.selected, after.selected)) s.selected = before.selected;
+    });
+  return (s, now) => {
+    for (const op of ops) op(s, now);
+  };
+}
+
+export function createStore(
+  clock: () => number = Date.now,
+  dbName = "izbhle-task-app",
+) {
+  const db = new Dexie(dbName);
+  db.version(1).stores({ workspace: "id" });
+  const table: Table<Snapshot & { id: number }, number> = db.table("workspace");
+  async function transact(
+    expected?: number,
+    change?: Change,
+    undoable = false,
+  ) {
+    return db.transaction("rw", table, async () => {
+      const stored = await table.get(1);
+      const now = clock();
+      const version = stored?.version ?? 0;
+      if (expected !== undefined && expected !== version) throw conflict();
+      const data = stored ? schema.parse(stored.data) : empty(now);
+      reconcile(data, now);
+      const before = undoable ? structuredClone(data) : null;
+      change?.(data, now);
+      reconcile(data, now);
+      const result = schema.parse(data);
+      const dirty = !same(stored?.data, result);
+      const snapshot = { version: dirty ? version + 1 : version, data: result };
+      if (dirty) await table.put({ id: 1, ...snapshot });
+      return {
+        snapshot,
+        now,
+        undo: before ? inverse(before, result) : undefined,
+      };
+    });
+  }
+  return { transact, close: () => db.close() };
+}
+export const store = createStore();
+const backup = z.strictObject({
+  format: z.literal("izbhle-task-app"),
+  version: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  data: schema,
+});
+export function serialize(data: State, now: number) {
+  return JSON.stringify(
+    backup.parse({
+      format: "izbhle-task-app",
+      version: 1,
+      exportedAt: new Date(now).toISOString(),
+      data,
+    }),
+    null,
+    2,
+  );
+}
+export function parseBackup(text: string) {
+  try {
+    return backup.parse(JSON.parse(text)).data;
+  } catch {
+    throw new RuleError(
+      "Ungültige oder nicht unterstützte Sicherung. Deine Daten bleiben erhalten.",
+    );
+  }
+}
