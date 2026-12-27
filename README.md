@@ -22,9 +22,9 @@ npm run preview
 
 The check command runs Prettier, ESLint, Vitest with Europe/Berlin fixtures, strict TypeScript and Vite. Browser tests start the built preview on port 4173. Use `npm run format` to apply formatting. The app itself uses the device time zone. See [acceptance evidence](docs/acceptance.md) for what has been verified.
 
-## Install on iPhone after release
+## Install on iPhone
 
-1. Open the published HTTPS address in Safari. The expected project URL is `https://izbhle.github.io/task-app/` after Pages is enabled and a release succeeds.
+1. Open [Aufgaben und Vorsätze](https://izbhle.github.io/task-app/) in Safari. No sign-in is required.
 2. Choose **Teilen → Zum Home-Bildschirm** and open the installed app online. Use the installed app for your data. Safari and the installed app can have separate storage.
 3. Wait for **Offline verfügbar** in settings. Create a disposable task, close the app, enable airplane mode and reopen from the Home Screen. Draw and complete the task. Reopen to check history. Test an export before relying on the installation.
 4. To update, open the app online. When prompted, save edits, close all app windows and reopen. A new worker waits for the previous one to finish. Back up before changing versions or origins.

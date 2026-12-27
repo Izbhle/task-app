@@ -21,6 +21,6 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 | T15 | Nicht geprüft | Linked removal, archive labels and undo with restored selection passed. Verify replacement and immediate expiry confirmation on-device.                                 |
 | T16 | Nicht geprüft | Undo after cancellation and expiry passed. Verify full timeout and pause on assistive focus.                                                                            |
 | T17 | Bestanden     | Download, cancel, restore, unknown version, bad references and write rollback. Version 1 is the first format, no older migration exists.                                |
-| T18 | Nicht geprüft | Offline new page, draw, edit and restart passed on both engines. Still need a two-release update and installed iPhone run.                                              |
+| T18 | Nicht geprüft | Offline cold start and draw passed on public Pages in Chromium and WebKit. Still need a two-release update and installed iPhone run.                                    |
 | T19 | Nicht geprüft | Keyboard open, focus, Escape and return, 320px dark theme at 120% and an axe smoke check passed. Verify VoiceOver, larger fonts, contrast and focus across all dialogs. |
 | T20 | Bestanden     | HTML-like text rendered literally and persisted. Offline flow checks request origin, path and absence of test payload.                                                  |
