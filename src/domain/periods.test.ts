@@ -164,3 +164,15 @@ it("changes open periods immediately and carries the current override until the 
     { frequency: "monthly", target: "Monat", periodStart: "2027-01-31" },
   ]);
 });
+
+it("does not carry a skipped midnight into the next month", () => {
+  const previous = process.env.TZ;
+  try {
+    process.env.TZ = "America/Santiago";
+    expect(new Date(local("2024-09-08")).getHours()).toBe(1);
+    expect(nextReset("monthly", "2024-09-08")).toBe(local("2024-10-01"));
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});

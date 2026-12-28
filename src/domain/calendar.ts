@@ -18,7 +18,9 @@ export function monday(ms: number) {
 }
 export function isoWeek(start: string) {
   const thursday = new Date(start + "T00:00Z");
-  thursday.setUTCDate(thursday.getUTCDate() + 3);
+  // A new weekly schedule can start midweek. ISO years follow that week's Thursday.
+  const daysSinceMonday = (thursday.getUTCDay() + 6) % 7;
+  thursday.setUTCDate(thursday.getUTCDate() + 3 - daysSinceMonday);
   const year = thursday.getUTCFullYear();
   const week =
     Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000)) +
@@ -68,7 +70,9 @@ export function nextReset(frequency: Frequency, start: string) {
       return local(monday(local(start)), 7);
     case "monthly": {
       const first = new Date(local(start));
-      return first.setMonth(first.getMonth() + 1, 1);
+      first.setMonth(first.getMonth() + 1, 1);
+      // A DST gap at the original midnight must not shift the next month.
+      return first.setHours(0, 0, 0, 0);
     }
   }
 }

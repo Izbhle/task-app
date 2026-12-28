@@ -17,7 +17,7 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 | T11 | Bestanden     | Weekly goal before active task in browser, critical and acceptance ordering in rules.                                                                                                |
 | T12 | Bestanden     | Daily, weekly and monthly targets, overrides, immediate outcomes and independent resets. Frequency edits apply immediately when open and at the old reset when closed.               |
 | T13 | Bestanden     | Missed weeks and months, repeated open, clock reversal, deleted history and mixed schedules.                                                                                         |
-| T14 | Nicht geprüft | ISO week 53, leap day, 23/25-hour local days, shared and independent midnight resets passed. Suspend and resume a real device over a boundary.                                       |
+| T14 | Nicht geprüft | Partial ISO weeks, week 53, leap day, 23/25-hour days, skipped midnight and shared or independent resets passed. Suspend and resume a real device over a boundary.                   |
 | T15 | Nicht geprüft | Linked removal, archive labels and undo with restored selection passed. Verify replacement and immediate expiry confirmation on-device.                                              |
 | T16 | Nicht geprüft | Undo after cancellation and expiry passed. Verify full timeout and pause on assistive focus.                                                                                         |
 | T17 | Bestanden     | Download, cancel, restore, unknown version, bad references and write rollback. IndexedDB and backup v1 to v2 migration, failed upgrade rollback and v2 round-trip passed.            |
