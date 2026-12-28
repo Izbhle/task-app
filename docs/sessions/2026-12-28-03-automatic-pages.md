@@ -1,5 +1,7 @@
 # 2026-12-28 · 03 · Keep Pages on main
 
+This proposal stopped before merge or deployment. The owner selected [tagged releases](2026-12-28-04-tagged-pages.md) instead.
+
 ## Starting point
 
 Branch ci/publish-verified-main from 01f16aa after [PR #1](https://github.com/Izbhle/task-app/pull/1). The owner wants Pages to follow main. This affects release verification under T18.
@@ -7,7 +9,7 @@ Branch ci/publish-verified-main from 01f16aa after [PR #1](https://github.com/Iz
 ## What changed
 
 - .github/workflows/check.yml now publishes checked pushes to main. It serializes main runs, checks the current branch tip before deployment and keeps manual retries. Both Pages actions use v5. PRs run checks without publication.
-- AGENTS.md, README.md, ADR 0004 and [ADR 0006](../adr/0006-automatic-pages.md) record the new policy. No runtime or storage changes in this branch. Publishing main includes the v2 migration from PR #1.
+- AGENTS.md, README.md, ADR 0004 and the draft of ADR 0006 record the new policy. No runtime or storage changes in this branch. Publishing main includes the v2 migration from PR #1.
 
 ## Verification
 
