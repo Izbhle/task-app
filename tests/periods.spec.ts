@@ -130,6 +130,22 @@ test("daily reminders can be dismissed independently of monthly reminders", asyn
   await expect(monthly).toHaveCount(0);
 });
 
+test("T19 the goal unit picker follows the dark palette", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await button(page, "Vorsätze").click();
+  await button(page, "Neuer Vorsatz").click();
+  const picker = page.getByRole("combobox", { name: "Einheiten als Standard" });
+  await expect(picker).toHaveCSS("color-scheme", "dark");
+  await expect(picker.locator("option").first()).toHaveCSS(
+    "background-color",
+    "rgb(26, 48, 43)",
+  );
+  await expect(button(page, "Eine Einheit mehr").locator("..")).toHaveCSS(
+    "background-color",
+    "rgb(16, 32, 29)",
+  );
+});
+
 test("weekly units have a temporary target, undo, offline progress and a final action", async ({
   page,
   context,

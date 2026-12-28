@@ -40,7 +40,10 @@ export function UnitPicker({
           borderRadius: "14px",
           p: 0.25,
           color: "secondary.main",
-          bgcolor: "var(--violet)",
+          bgcolor: (theme) =>
+            theme.palette.mode === "dark"
+              ? theme.palette.background.default
+              : "var(--violet)",
         }}
       >
         <IconButton
@@ -60,6 +63,7 @@ export function UnitPicker({
             onChange={(event) => onChange(Number(event.target.value))}
             sx={{
               appearance: "none",
+              colorScheme: (theme) => theme.palette.mode,
               display: "block",
               width: "100%",
               height: 44,
@@ -73,6 +77,10 @@ export function UnitPicker({
               textAlign: "center",
               textAlignLast: "center",
               cursor: "pointer",
+              "& option": {
+                color: "text.primary",
+                bgcolor: "background.paper",
+              },
               "&:focus-visible": {
                 outline: "2px solid",
                 outlineColor: "secondary.main",
