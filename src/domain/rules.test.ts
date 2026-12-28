@@ -3,7 +3,7 @@ import { empty, newGoal, newTicket, type Profile } from "./model";
 import { day, isoWeek, local, monday } from "./calendar";
 import { critical, draw, effective, ordered, reasons } from "./schedule";
 import {
-  closeWeek,
+  closePeriod,
   endTask,
   reconcile,
   reorder,
@@ -127,9 +127,9 @@ describe("calendar", () => {
       override: "2",
     };
     s.goals.push(g);
-    closeWeek(s, g, "Erledigt", now);
+    closePeriod(s, g, "Erledigt", now);
     g.standard = "4";
-    const later = local(g.week, 28);
+    const later = local(g.periodStart, 28);
     for (const n of [later, later, now, later]) reconcile(s, n);
     expect(s.history).toHaveLength(4);
     expect(s.history[0]).toMatchObject({ target: "2", status: "Erledigt" });
@@ -138,13 +138,15 @@ describe("calendar", () => {
         .slice(1)
         .every(
           (h) =>
-            h.kind === "week" && h.status === "Ausgesetzt" && h.target === "4",
+            h.kind === "period" &&
+            h.status === "Ausgesetzt" &&
+            h.target === "4",
         ),
     ).toBe(true);
     expect(g).toMatchObject({
       status: "Offen",
       override: null,
-      week: day(later),
+      periodStart: day(later),
     });
     s.history.shift();
     reconcile(s, later);

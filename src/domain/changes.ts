@@ -1,10 +1,10 @@
-import { local, day, monday } from "./calendar";
+import { day, nextReset, type Frequency } from "./calendar";
 import {
   type State,
   type Ticket,
   type Goal,
   type Entry,
-  weekId,
+  periodId,
 } from "./model";
 import { effective, names, ordered, critical } from "./schedule";
 
@@ -53,37 +53,63 @@ export function endTask(
   });
   s.tasks = s.tasks.filter((i) => i.id !== t.id);
 }
-export function closeWeek(
+export function updateSchedule(
+  goal: Goal,
+  frequency: Frequency,
+  standard: string,
+  now: number,
+) {
+  if (goal.frequency !== frequency) {
+    if (goal.status !== "Offen") {
+      goal.nextSchedule = { frequency, standard };
+      return;
+    }
+    // Move the open period without recording a skipped goal or backdating it.
+    if (day(now) > goal.periodStart) goal.periodStart = day(now);
+    goal.frequency = frequency;
+  }
+  goal.standard = standard;
+  goal.nextSchedule = null;
+}
+
+export function closePeriod(
   s: State,
   g: Goal,
   status: "Erledigt" | "Ausgesetzt",
   ended: number,
 ) {
   if (g.status !== "Offen")
-    throw new RuleError("Diese Woche ist bereits beendet.");
+    throw new RuleError("Dieser Zeitraum ist bereits beendet.");
   g.status = status;
   s.history.push({
-    kind: "week",
-    id: weekId(g.id, g.week),
+    kind: "period",
+    id: periodId(g.id, g.periodStart),
     goalId: g.id,
-    week: g.week,
+    periodStart: g.periodStart,
+    frequency: g.frequency,
     ended,
     status,
     title: g.title,
-    notes: g.weekNotes ?? g.notes,
+    notes: g.periodNotes ?? g.notes,
     target: g.override ?? g.standard,
   });
 }
 // Only advance the cursor. A deleted snapshot must never be regenerated.
 export function reconcile(s: State, now: number) {
   for (const g of s.goals) {
-    while (g.week < monday(now)) {
-      const next = local(g.week, 7);
-      if (g.status === "Offen") closeWeek(s, g, "Ausgesetzt", next - 1);
-      g.week = day(next);
+    let next = nextReset(g.frequency, g.periodStart);
+    while (next <= now) {
+      if (g.status === "Offen") closePeriod(s, g, "Ausgesetzt", next - 1);
+      g.periodStart = day(next);
+      if (g.nextSchedule) {
+        g.frequency = g.nextSchedule.frequency;
+        g.standard = g.nextSchedule.standard;
+        g.nextSchedule = null;
+      }
+      next = nextReset(g.frequency, g.periodStart);
       g.status = "Offen";
       g.override = null;
-      g.weekNotes = null;
+      g.periodNotes = null;
     }
   }
   for (const t of s.tasks) {

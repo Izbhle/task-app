@@ -12,7 +12,8 @@ import {
 } from "@mui/material";
 import { Check, Plus, Settings as Gear, X } from "lucide-react";
 import { registerSW } from "virtual:pwa-register";
-import { monday } from "../domain/calendar";
+import { periodText } from "./periods";
+import { frequencies, periodStart } from "../domain/calendar";
 import { type Goal, type Ticket } from "../domain/model";
 import { critical, draw, reasons } from "../domain/schedule";
 import { Boards, boards, icons, type Board } from "./Boards";
@@ -186,19 +187,32 @@ export function App() {
           </>
         ) : (
           <>
-            {active && data.weekHint && data.seenWeek !== monday(now) && (
-              <Alert
-                severity="info"
-                sx={{ mb: 1 }}
-                onClose={() =>
-                  save((s, n) => {
-                    s.seenWeek = monday(n);
-                  })
-                }
-              >
-                Neue Woche – passen deine Wochenziele noch?
-              </Alert>
-            )}
+            {active &&
+              frequencies.map((f) => {
+                const reminder = data.reminders[f];
+                if (
+                  !reminder.enabled ||
+                  (reminder.seen && reminder.seen >= periodStart(f, now)) ||
+                  !data.goals.some(
+                    (g) => g.frequency === f && g.status === "Offen",
+                  )
+                )
+                  return null;
+                return (
+                  <Alert
+                    key={f}
+                    severity="info"
+                    sx={{ mb: 1 }}
+                    onClose={() =>
+                      save((s, n) => {
+                        s.reminders[f].seen = periodStart(f, n);
+                      })
+                    }
+                  >
+                    {periodText[f].prompt}
+                  </Alert>
+                );
+              })}
             {active &&
               data.backupHint &&
               now - (data.lastExport ?? data.started) >= 30 * 86400000 && (
@@ -300,7 +314,7 @@ export function App() {
         />
       )}
       {editor?.type === "goal" && (
-        <GoalEditor {...props} goal={editor.goal} weekly={active} />
+        <GoalEditor {...props} goal={editor.goal} currentPeriod={active} />
       )}
       {notice && (
         <Snackbar

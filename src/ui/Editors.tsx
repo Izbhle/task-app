@@ -9,10 +9,22 @@ import {
   Switch,
   TextField,
   Typography,
+  ToggleButton,
+  ToggleButtonGroup,
+  useMediaQuery,
 } from "@mui/material";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Modal, Picker } from "./controls";
-import { day, local, minutes, time, dateLabel } from "../domain/calendar";
+import { periodText } from "./periods";
+import {
+  frequencies,
+  nextReset,
+  day,
+  local,
+  minutes,
+  time,
+  dateLabel,
+} from "../domain/calendar";
 import {
   newGoal,
   newTicket,
@@ -21,7 +33,12 @@ import {
   type State,
   type Ticket,
 } from "../domain/model";
-import { requireItem, RuleError, saveTicket } from "../domain/changes";
+import {
+  requireItem,
+  RuleError,
+  saveTicket,
+  updateSchedule,
+} from "../domain/changes";
 import { deadline, effective } from "../domain/schedule";
 import { useFormSave, type Save } from "./useWorkspace";
 
@@ -213,9 +230,21 @@ export function GoalEditor({
   save: currentSave,
   close,
   goal,
-  weekly,
-}: Props & { goal?: Goal; weekly: boolean }) {
+  currentPeriod,
+}: Props & { goal?: Goal; currentPeriod: boolean }) {
   const [g, set] = useState(() => goal ?? newGoal(crypto.randomUUID(), now));
+  const compact = useMediaQuery("(max-width: 20.99em)");
+  const [frequency, choose] = useState(
+    g.nextSchedule?.frequency ?? g.frequency,
+  );
+  const [nextTarget, setNextTarget] = useState(
+    g.nextSchedule?.standard ?? g.standard,
+  );
+  const changing = !!goal && frequency !== g.frequency;
+  const deferred = changing && goal.status !== "Offen";
+  const standard = deferred ? nextTarget : g.standard;
+  const targetLabel =
+    periodText[currentPeriod ? g.frequency : frequency].target;
   const save = useFormSave(currentSave);
   const [invalid, setInvalid] = useState(false);
   async function submit() {
@@ -227,7 +256,7 @@ export function GoalEditor({
       await save((s, n) => {
         if (!goal)
           s.goals.push({
-            ...newGoal(g.id, n),
+            ...newGoal(g.id, n, frequency),
             title: g.title.trim(),
             standard: g.standard,
             notes: g.notes,
@@ -235,19 +264,22 @@ export function GoalEditor({
           });
         else {
           const old = requireItem(s.goals, g.id);
-          if (weekly) {
-            if (old.week !== g.week || old.status !== "Offen")
+          if (currentPeriod) {
+            if (old.periodStart !== g.periodStart || old.status !== "Offen")
               throw new RuleError(
-                "Woche bereits beendet. Bitte erneut öffnen.",
+                "Zeitraum bereits beendet. Bitte erneut öffnen.",
               );
             old.override = g.override;
-            old.weekNotes = g.weekNotes;
-          } else
-            Object.assign(old, {
-              title: g.title.trim(),
-              standard: g.standard,
-              notes: g.notes,
-            });
+            old.periodNotes = g.periodNotes;
+          } else {
+            if (old.periodStart !== g.periodStart)
+              throw new RuleError(
+                "Der Zeitraum hat gewechselt. Bitte erneut öffnen.",
+              );
+            updateSchedule(old, frequency, standard, n);
+            old.title = g.title.trim();
+            old.notes = g.notes;
+          }
         }
       }, "Vorsatz gespeichert")
     )
@@ -256,8 +288,8 @@ export function GoalEditor({
   return (
     <Modal
       title={
-        weekly
-          ? "Wochenziel ändern"
+        currentPeriod
+          ? targetLabel + " ändern"
           : goal
             ? "Vorsatz bearbeiten"
             : "Neuer Vorsatz"
@@ -269,12 +301,12 @@ export function GoalEditor({
         </Button>
       }
     >
-      {weekly ? (
+      {currentPeriod ? (
         <>
           <Typography>{g.title}</Typography>
           <TextField
             autoFocus
-            label="Wochenziel"
+            label={targetLabel}
             value={g.override ?? g.standard}
             onChange={(e) => set({ ...g, override: e.target.value })}
           />
@@ -282,8 +314,8 @@ export function GoalEditor({
             Standard übernehmen
           </Button>
           <Notes
-            value={g.weekNotes ?? g.notes}
-            set={(weekNotes) => set({ ...g, weekNotes })}
+            value={g.periodNotes ?? g.notes}
+            set={(periodNotes) => set({ ...g, periodNotes })}
           />
         </>
       ) : (
@@ -300,10 +332,65 @@ export function GoalEditor({
                 : undefined
             }
           />
+          <Stack gap={0.75}>
+            <Typography variant="body2" fontWeight={650} color="text.secondary">
+              Wiederholung
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              color="secondary"
+              orientation={compact ? "vertical" : "horizontal"}
+              aria-label="Wiederholung"
+              value={frequency}
+              onChange={(_, value) => {
+                if (value) choose(value);
+              }}
+              sx={{
+                "& button": {
+                  width: compact ? "100%" : "auto",
+                  flex: "1 1 auto",
+                  px: 0.25,
+                  minHeight: 44,
+                  fontSize: ".875rem",
+                  lineHeight: 1.3,
+                  overflowWrap: "anywhere",
+                },
+              }}
+            >
+              {frequencies.map((f) => (
+                <ToggleButton key={f} value={f}>
+                  {periodText[f].label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <Typography variant="body2" color="text.secondary" role="status">
+              {deferred
+                ? periodText[frequency].label +
+                  " ab " +
+                  dateLabel(nextReset(goal.frequency, goal.periodStart), true) +
+                  ". Der aktuelle Zeitraum bleibt abgeschlossen."
+                : (changing ? "Gilt ab sofort. " : "") +
+                  "Nächste Wiederholung am " +
+                  dateLabel(
+                    nextReset(
+                      frequency,
+                      !goal || (changing && day(now) > goal.periodStart)
+                        ? day(now)
+                        : goal.periodStart,
+                    ),
+                    true,
+                  )}
+            </Typography>
+          </Stack>
           <TextField
-            label="Wochenziel als Standard"
-            value={g.standard}
-            onChange={(e) => set({ ...g, standard: e.target.value })}
+            label={targetLabel + " als Standard"}
+            value={standard}
+            onChange={(e) =>
+              deferred
+                ? setNextTarget(e.target.value)
+                : set({ ...g, standard: e.target.value })
+            }
           />
           <Notes value={g.notes} set={(notes) => set({ ...g, notes })} />
         </>

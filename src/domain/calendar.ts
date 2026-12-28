@@ -43,3 +43,32 @@ export function minutes(s: string) {
   const [h, m] = s.split(":").map(Number);
   return h * 60 + m;
 }
+
+export const frequencies = ["daily", "weekly", "monthly"] as const;
+export type Frequency = (typeof frequencies)[number];
+
+export function periodStart(frequency: Frequency, ms: number) {
+  switch (frequency) {
+    case "daily":
+      return day(ms);
+    case "weekly":
+      return monday(ms);
+    case "monthly":
+      return day(ms).slice(0, 7) + "-01";
+  }
+}
+
+// A schedule change can start partway through a calendar week or month.
+// Find the next calendar boundary, even for these shorter first periods.
+export function nextReset(frequency: Frequency, start: string) {
+  switch (frequency) {
+    case "daily":
+      return local(start, 1);
+    case "weekly":
+      return local(monday(local(start)), 7);
+    case "monthly": {
+      const first = new Date(local(start));
+      return first.setMonth(first.getMonth() + 1, 1);
+    }
+  }
+}

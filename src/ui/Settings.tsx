@@ -13,7 +13,15 @@ import {
 } from "@mui/material";
 import { ChevronRight, Download, Upload } from "lucide-react";
 import { type State, type Profile, type Place } from "../domain/model";
-import { dateLabel, day, minuteLabel, minutes, time } from "../domain/calendar";
+import { periodText } from "./periods";
+import {
+  frequencies,
+  dateLabel,
+  day,
+  minuteLabel,
+  minutes,
+  time,
+} from "../domain/calendar";
 import { replaceLinks, RuleError } from "../domain/changes";
 import { effective } from "../domain/schedule";
 import { parseBackup, serialize, type Change } from "../data/store";
@@ -376,7 +384,6 @@ export function Settings(props: Props) {
     { profile: true, items: data.profiles },
   ];
   const options = [
-    ["weekHint", "An Wochenziele erinnern"],
     ["backupHint", "Nach 30 Tagen an Sicherung erinnern"],
     ["permanentUndo", "Rückgängig ohne Zeitlimit"],
     ["badge", "Kritische Aufgaben am App-Symbol anzeigen"],
@@ -417,6 +424,22 @@ export function Settings(props: Props) {
       ))}
       <Group title="Hinweise und Bedienung">
         <Stack p={2} gap={1}>
+          {frequencies.map((f) => (
+            <FormControlLabel
+              key={f}
+              label={periodText[f].hint}
+              control={
+                <Switch
+                  checked={data.reminders[f].enabled}
+                  onChange={(_, checked) =>
+                    void save((s) => {
+                      s.reminders[f].enabled = checked;
+                    })
+                  }
+                />
+              }
+            />
+          ))}
           {options.map(([key, label]) => (
             <FormControlLabel
               key={key}
