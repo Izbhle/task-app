@@ -8,10 +8,7 @@ export type Snapshot = { version: number; data: State };
 export type Change = (s: State, now: number) => void;
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
-const conflict = () =>
-  new RuleError(
-    "Daten wurden inzwischen geändert. Bitte neu öffnen und erneut versuchen.",
-  );
+const conflict = () => new RuleError("dataConflict");
 
 // Reverse just the affected records so another action can be undone independently.
 function inverse(before: State, after: State): Change {
@@ -134,8 +131,6 @@ export function parseBackup(text: string) {
   try {
     return readableBackup.parse(JSON.parse(text)).data;
   } catch {
-    throw new RuleError(
-      "Ungültige oder nicht unterstützte Sicherung. Deine Daten bleiben erhalten.",
-    );
+    throw new RuleError("invalidBackup");
   }
 }

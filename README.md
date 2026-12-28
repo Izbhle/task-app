@@ -1,6 +1,10 @@
 # Aufgaben und Vorsätze
 
-A German, iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty list. Add a task under **Vorgeplant**, then choose **Aktuell → Nächste Aufgabe → Aufgabe ziehen**. Leave the places empty to draw an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Abgeschlossen** shows outcomes.
+An iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty list. Add a task under **Vorgeplant**, then choose **Aktuell → Nächste Aufgabe → Aufgabe ziehen**. Leave the places empty to draw an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Abgeschlossen** shows outcomes.
+
+## Interface language
+
+The planner starts in German. Choose **Einstellungen → Sprache → English** to switch, or **Settings → Language → Deutsch** to switch back. Both languages work offline. The choice is saved on this browser or installation. Tasks, goals, notes and your other planner data keep their original wording.
 
 ## Recurring goals
 
@@ -50,7 +54,7 @@ The app stores records in this browser’s IndexedDB. Browser cleanup, removing 
 ## Repository and release
 
 - [AGENTS.md](AGENTS.md) defines design intent, quality checks and session handoff. [Decision records](docs/adr/) explain the stack, calendar, storage and delivery choices. See [session notes](docs/sessions/) before continuing work.
-- `src/domain` holds rules and schemas. `src/data` owns transactions and backup parsing. `src/ui` implements the boards, settings and editors. Browser scenarios live under `tests`.
+- `src/domain` holds rules and schemas. `src/data` owns transactions and backup parsing. `src/ui` implements the boards, settings and editors. The static German and English catalogs live in `src/i18n`. Browser scenarios live under `tests`.
 - Use focused feature branches and PRs. Review workflow, service worker and migration changes before merging.
 - PRs and pushes to main run checks only. GitHub Pages publishes a new release tag such as `v1.2.3` after verifying that its commit is in main and passing the full test suite. Prerelease tags such as `v1.2.3-rc.1` are ignored. See [ADR 0006](docs/adr/0006-tagged-pages.md).
 - For an approved release, fetch main and tags, verify the intended commit and choose a new version. For example, run `git tag -a v1.2.3 <approved-sha> -m "Release v1.2.3"` and `git push origin refs/tags/v1.2.3`. Push one tag at a time. Never move a published tag.

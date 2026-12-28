@@ -6,6 +6,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useMemo } from "react";
+import { LanguageProvider } from "./i18n/LanguageProvider";
 import { App } from "./ui/App";
 import "./ui/style.css";
 
@@ -112,7 +113,9 @@ function Root() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline enableColorScheme />
-      <App />
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

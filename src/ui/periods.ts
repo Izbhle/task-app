@@ -1,53 +1,31 @@
-import {
-  dateLabel,
-  isoWeek,
-  local,
-  nextReset,
-  type Frequency,
-} from "../domain/calendar";
+import { isoWeek, local, nextReset, type Frequency } from "../domain/calendar";
+import type { Locale } from "../i18n/locale";
 
-export const periodText = {
-  daily: {
-    label: "Täglich",
-    target: "Tagesziel",
-    forPeriod: "Für heute",
-    unit: "Tag",
-    hint: "An Tagesziele erinnern",
-    prompt: "Neuer Tag – passen deine Tagesziele noch?",
-  },
-  weekly: {
-    label: "Wöchentlich",
-    target: "Wochenziel",
-    forPeriod: "Für diese Woche",
-    unit: "Woche",
-    hint: "An Wochenziele erinnern",
-    prompt: "Neue Woche – passen deine Wochenziele noch?",
-  },
-  monthly: {
-    label: "Monatlich",
-    target: "Monatsziel",
-    forPeriod: "Für diesen Monat",
-    unit: "Monat",
-    hint: "An Monatsziele erinnern",
-    prompt: "Neuer Monat – passen deine Monatsziele noch?",
-  },
-} satisfies Record<Frequency, Record<string, string>>;
-
-export function periodLabel(frequency: Frequency, start: string) {
+export function periodLabel(
+  frequency: Frequency,
+  start: string,
+  locale: Locale,
+) {
   switch (frequency) {
     case "daily":
-      return dateLabel(local(start), true);
-    case "weekly":
-      return isoWeek(start);
+      return locale.dateLabel(local(start), true);
+    case "weekly": {
+      const { week, year } = isoWeek(start);
+      return locale.text.weekLabel(week, year);
+    }
     case "monthly":
-      return new Date(local(start)).toLocaleDateString("de-DE", {
+      return new Date(local(start)).toLocaleDateString(locale.format, {
         month: "long",
         year: "numeric",
       });
   }
 }
 
-export function periodRange(frequency: Frequency, start: string) {
+export function periodRange(
+  frequency: Frequency,
+  start: string,
+  { dateLabel }: Locale,
+) {
   return frequency === "daily"
     ? dateLabel(local(start), true)
     : dateLabel(local(start)) +

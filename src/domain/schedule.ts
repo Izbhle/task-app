@@ -1,4 +1,4 @@
-import { day, local, dateLabel, time } from "./calendar";
+import { day, local } from "./calendar";
 import { priorities, type Ticket, type State, type Profile } from "./model";
 
 function windows(profile: Profile, anchor: number, step: 1 | -1) {
@@ -55,16 +55,21 @@ function nextStart(t: Ticket, s: State, now: number) {
 export function names(items: { id: string; name: string }[], ids: string[]) {
   return items.filter((i) => ids.includes(i.id)).map((i) => i.name);
 }
+export type DrawReason =
+  | { kind: "place"; places: string[] }
+  | { kind: "noTime" }
+  | { kind: "availableFrom"; at: number };
+
 export function reasons(t: Ticket, s: State, now: number) {
-  const why = [];
+  const why: DrawReason[] = [];
   if (t.places.length && !t.places.some((id) => s.selected.includes(id)))
-    why.push("Ort fehlt: " + names(s.places, t.places).join(" oder "));
+    why.push({ kind: "place", places: names(s.places, t.places) });
   const next = nextStart(t, s, now);
   if (next > now)
     why.push(
       next === Infinity
-        ? "Kein Zeitfenster"
-        : "Möglich ab " + dateLabel(next) + " " + time(next) + " Uhr",
+        ? { kind: "noTime" }
+        : { kind: "availableFrom", at: next },
     );
   return why;
 }
@@ -87,25 +92,26 @@ export function ordered(s: State, active: boolean, now: number) {
         compare(a, b) || a.created - b.created || a.id.localeCompare(b.id),
     );
 }
-export function draw(s: State, selected: string[], now: number) {
+type DrawResult = {
+  id?: string;
+  warnings: { title: string; reasons: DrawReason[] }[];
+  outcome: "accepted" | "noMatch" | "empty";
+};
+export function draw(s: State, selected: string[], now: number): DrawResult {
   s.selected = selected;
   const list = ordered(s, false, now);
-  const warnings: string[] = [];
+  const warnings: DrawResult["warnings"] = [];
   let picked: Ticket | undefined;
   for (const t of list) {
     const why = reasons(t, s, now);
     if (!why.length && !picked) picked = t;
     if (why.length && critical(t, s, now))
-      warnings.push(t.title + " – " + why.join(" · "));
+      warnings.push({ title: t.title, reasons: why });
   }
   if (picked) picked.accepted = now;
   return {
     id: picked?.id,
     warnings,
-    message: picked
-      ? "Aufgabe übernommen"
-      : list.length
-        ? "Aktuell keine passende Aufgabe verfügbar"
-        : "Keine Aufgaben mehr vorgeplant",
+    outcome: picked ? "accepted" : list.length ? "noMatch" : "empty",
   };
 }
