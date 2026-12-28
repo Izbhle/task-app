@@ -4,7 +4,7 @@
 
 1. Read this file, README.md, docs/adr/ and the latest entry in docs/sessions/. Check branch, remote, status and recent commits. Preserve unrelated edits.
 2. Identify the user outcome and corresponding T01–T20 cases in docs/acceptance.md. Pick a small end-to-end change. Implement, run checks, inspect the result and repair failures autonomously. Record unresolved product choices. Ask only when scope, authority or a consequential choice is unclear.
-3. Work in the one root application. Respect the requested branch. Direct work on main is for the initial scaffold. Once the app settles, use focused feature branches and PRs into main. A request to change code does not authorize deployment, changing repository settings or uploading user data.
+3. Work in the one root application. Use focused feature branches and PRs into main. Every merge into main publishes to GitHub Pages after checks pass. Treat a merge as a release and verify the live build. A request to change code alone does not authorize a merge, changing repository settings or uploading user data.
 4. Skip desktop previews and standalone desktop downloads. Share the GitHub PR and verification results for review. Keep running automated browser tests.
 
 ## Design contract

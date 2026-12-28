@@ -49,6 +49,6 @@ The app stores records in this browser’s IndexedDB. Browser cleanup, removing 
 
 - [AGENTS.md](AGENTS.md) defines design intent, quality checks and session handoff. [Decision records](docs/adr/) explain the stack, calendar, storage and delivery choices. See [session notes](docs/sessions/) before continuing work.
 - `src/domain` holds rules and schemas. `src/data` owns transactions and backup parsing. `src/ui` implements the boards, settings and editors. Browser scenarios live under `tests`.
-- Initial scaffold on main. Once settled, use focused feature branches and PRs. Protect main, require the check job and review release workflow, service worker and migration changes.
-- For a first authorized release, set **Settings → Pages → Build and deployment → Source → GitHub Actions**. Restrict the github-pages environment to main. Run **Actions → Check and release → Run workflow** on main. Only a successful manual main run deploys. Regular pushes and PRs run checks.
+- Use focused feature branches and PRs. Review workflow, service worker and migration changes before merging. PRs run checks without publishing.
+- GitHub Pages follows main. Every push to main runs the checks and automatically publishes the tested build if the commit is still current. A failed check leaves the previous release live. To retry, choose **Actions → Check and release → Run workflow** on main. See [ADR 0006](docs/adr/0006-automatic-pages.md).
 - Pages projects on one hostname share an origin. Other scripts there can access IndexedDB. Host only trusted projects together or choose a separate origin. Export and restore when changing origins. Keep personal data and exports out of Git and Actions.

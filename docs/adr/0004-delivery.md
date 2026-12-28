@@ -1,6 +1,6 @@
 # 0004 · Checked main branch and explicit Pages release
 
-Accepted · 2026-12-27
+Accepted · 2026-12-27. The manual release policy was superseded by [0006](0006-automatic-pages.md).
 
 ## Context
 
