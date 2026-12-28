@@ -1,3 +1,4 @@
+import { UnitProgress } from "./GoalUnits";
 import { useState, type ReactNode } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import {
@@ -14,6 +15,7 @@ import {
   type Ticket,
   type State,
   type Goal,
+  unitTarget,
   type Entry,
 } from "../domain/model";
 import {
@@ -25,6 +27,7 @@ import {
 } from "../domain/schedule";
 import {
   closePeriod,
+  recordUnit,
   endTask,
   reorder,
   requireItem,
@@ -268,6 +271,8 @@ function GoalCard({
   const currentPeriod = board === "Aktuell";
   const target = currentPeriod ? (g.override ?? g.standard) : g.standard;
   const notes = currentPeriod ? (g.periodNotes ?? g.notes) : g.notes;
+  const units = unitTarget(g);
+  const partial = g.completedUnits + 1 < units;
   function finish(status: "Erledigt" | "Ausgesetzt") {
     return save(
       (s, n) => {
@@ -276,10 +281,12 @@ function GoalCard({
           throw new RuleError(
             "Der Zeitraum hat gewechselt. Bitte erneut prüfen.",
           );
-        closePeriod(s, current, status, n);
+        if (status === "Erledigt") recordUnit(s, current, n);
+        else closePeriod(s, current, status, n);
       },
-      status,
+      status === "Erledigt" && partial ? "Einheit abgeschlossen" : status,
       true,
+      g.id,
     );
   }
   return (
@@ -289,9 +296,15 @@ function GoalCard({
       icon={<Repeat2 size={21} />}
       title={g.title}
       subtitle={
-        text.label +
-        " · " +
-        (currentPeriod ? target || text.target + " offen" : g.status)
+        <>
+          {text.label} ·{" "}
+          {currentPeriod ? target || text.target + " offen" : g.status}
+          {currentPeriod ? (
+            <UnitProgress done={g.completedUnits} total={units} />
+          ) : (
+            g.defaultUnits > 1 && " · " + g.defaultUnits + " Einheiten"
+          )}
+        </>
       }
     >
       <Detail label="Nächste Wiederholung" value={dateLabel(reset, true)} />
@@ -316,7 +329,7 @@ function GoalCard({
             variant="contained"
             onClick={() => finish("Erledigt")}
           >
-            {text.forPeriod} erledigt
+            {partial ? "Einheit abgeschlossen" : text.forPeriod + " erledigt"}
           </Button>
           <Button color="secondary" onClick={() => finish("Ausgesetzt")}>
             {text.forPeriod} aussetzen
@@ -380,6 +393,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
             label={periodText[h.frequency].unit}
             value={periodRange(h.frequency, h.periodStart)}
           />
+          <UnitProgress done={h.completedUnits} total={h.units} />
           <Typography>{h.target}</Typography>
         </>
       ) : (

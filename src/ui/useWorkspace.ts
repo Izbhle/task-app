@@ -4,11 +4,12 @@ import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
 
-type Notice = { text: string; key: number; undo?: Change };
+type Notice = { text: string; key: number; undo?: Change; undoGroup?: string };
 export type Save = (
   change: Change,
   message?: string,
   undoable?: boolean,
+  undoGroup?: string,
 ) => Promise<boolean>;
 // Bind the submit handler to the database revision that populated the form.
 export function useFormSave(save: Save) {
@@ -22,10 +23,18 @@ export function useWorkspace() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const seq = useRef(0);
   const busy = useRef(false);
-  const notify = useCallback((text: string, undo?: Change) => {
-    const key = ++seq.current;
-    setNotices((prev) => [...prev.filter((n) => n.undo), { text, key, undo }]);
-  }, []);
+  const notify = useCallback(
+    (text: string, undo?: Change, undoGroup?: string) => {
+      const key = ++seq.current;
+      setNotices((prev) => {
+        const pending = prev.filter((n) => n.undo);
+        const next = { text, key, undo, undoGroup };
+        // An inverse requires the exact record produced by its action.
+        return undo ? [next, ...pending] : [...pending, next];
+      });
+    },
+    [],
+  );
   const refresh = useCallback(async () => {
     try {
       const result = await store.transact();
@@ -35,7 +44,7 @@ export function useWorkspace() {
       setError("Lokaler Speicher nicht verfügbar. Bitte erneut versuchen.");
     }
   }, []);
-  const save: Save = async (change, message, undoable = false) => {
+  const save: Save = async (change, message, undoable = false, undoGroup) => {
     if (!snapshot || busy.current) return false;
     busy.current = true;
     try {
@@ -43,7 +52,7 @@ export function useWorkspace() {
       setSnapshot(result.snapshot);
       setNow(result.now);
       setError("");
-      if (message) notify(message, result.undo);
+      if (message) notify(message, result.undo, undoGroup);
       return true;
     } catch (e) {
       setError(
@@ -81,6 +90,7 @@ export function useWorkspace() {
     const timer = setTimeout(refresh, Math.max(50, next - Date.now()));
     return () => clearTimeout(timer);
   }, [data, now, refresh]);
+  const notice = notices[0];
   return {
     data,
     now,
@@ -89,8 +99,21 @@ export function useWorkspace() {
     setError,
     notify,
     refresh,
-    notice: notices[0],
-    dismiss: () => setNotices((n) => n.slice(1)),
+    notice,
+    // Dismissing a unit without undoing it leaves earlier inverses for that goal stale.
+    dismiss: (undone = false) => {
+      if (!notice) return;
+      setNotices((list) =>
+        list.filter(
+          (n) =>
+            n.key !== notice.key &&
+            (undone ||
+              !notice.undoGroup ||
+              n.key > notice.key ||
+              n.undoGroup !== notice.undoGroup),
+        ),
+      );
+    },
     clear: () => setNotices([]),
   };
 }

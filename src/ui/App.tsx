@@ -342,7 +342,7 @@ export function App() {
                 <Button
                   color="inherit"
                   onClick={async () => {
-                    if (notice.undo && (await save(notice.undo))) dismiss();
+                    if (notice.undo && (await save(notice.undo))) dismiss(true);
                   }}
                 >
                   Rückgängig
@@ -351,7 +351,7 @@ export function App() {
               <IconButton
                 color="inherit"
                 aria-label="Schließen"
-                onClick={dismiss}
+                onClick={() => dismiss()}
               >
                 <X size={18} />
               </IconButton>

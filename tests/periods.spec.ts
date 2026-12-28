@@ -129,3 +129,78 @@ test("daily reminders can be dismissed independently of monthly reminders", asyn
   await expect(daily).toBeVisible();
   await expect(monthly).toHaveCount(0);
 });
+
+test("weekly units have a temporary target, undo, offline progress and a final action", async ({
+  page,
+  context,
+}) => {
+  await button(page, "Vorsätze").click();
+  await button(page, "Neuer Vorsatz").click();
+  await page.getByLabel("Titel", { exact: true }).fill("Training");
+  const picker = page.getByRole("combobox", { name: "Einheiten als Standard" });
+  await expect(button(page, "Eine Einheit weniger")).toBeDisabled();
+  await picker.selectOption("50");
+  await expect(button(page, "Eine Einheit mehr")).toBeDisabled();
+  await picker.selectOption("2");
+  await button(page, "Eine Einheit mehr").click();
+  await expect(picker).toHaveValue("3");
+  await button(page, "Speichern").click();
+  await button(page, "Aktuell").click();
+  await page.getByText("Training", { exact: true }).click();
+  await button(page, "Wochenziel ändern").click();
+  await button(page, "Eine Einheit weniger").click();
+  await button(page, "Speichern").click();
+  await expect(page.getByText(/0 von 2 Einheiten/)).toBeVisible();
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(page.getByText(/1 von 2 Einheiten/)).toBeVisible();
+  await button(page, "Rückgängig").click();
+  await expect(page.getByText(/0 von 2 Einheiten/)).toBeVisible();
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(button(page, "Für diese Woche erledigt")).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByText("Training", { exact: true }).click();
+  await button(page, "Für diese Woche erledigt").click();
+  await expect(page.getByText("Training", { exact: true })).toHaveCount(0);
+  await button(page, "Abgeschlossen").click();
+  await page.getByText("Training", { exact: true }).click();
+  await expect(
+    page.getByText("2 von 2 Einheiten", { exact: true }),
+  ).toBeVisible();
+  await page.clock.fastForward(36 * 3600 * 1000);
+  await button(page, "Aktuell").click();
+  await expect(page.getByText(/0 von 3 Einheiten/)).toBeVisible();
+});
+
+test("T16 consecutive units undo newest first, including the final unit", async ({
+  page,
+}) => {
+  await button(page, "Einstellungen").click();
+  const permanent = page.getByRole("switch", {
+    name: "Rückgängig ohne Zeitlimit",
+  });
+  await permanent.click();
+  await expect(permanent).toBeChecked();
+  await button(page, "Vorsätze").click();
+  await button(page, "Neuer Vorsatz").click();
+  await page.getByLabel("Titel", { exact: true }).fill("Laufen");
+  await page.getByLabel("Einheiten als Standard").selectOption("3");
+  await button(page, "Speichern").click();
+  await button(page, "Aktuell").click();
+  await page.getByText("Laufen", { exact: true }).click();
+  for (const n of [1, 2]) {
+    await button(page, "Einheit abgeschlossen").click();
+    await expect(page.getByText(n + " von 3 Einheiten")).toBeVisible();
+  }
+  await button(page, "Für diese Woche erledigt").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Erledigt" }),
+  ).toBeVisible();
+  for (const n of [2, 1, 0]) {
+    await button(page, "Rückgängig").click();
+    await expect(page.getByText(n + " von 3 Einheiten")).toBeVisible();
+  }
+  await expect(button(page, "Rückgängig")).toHaveCount(0);
+  await button(page, "Abgeschlossen").click();
+  await expect(page.getByText("Laufen", { exact: true })).toHaveCount(0);
+});
