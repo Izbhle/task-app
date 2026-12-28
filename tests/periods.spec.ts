@@ -137,12 +137,18 @@ test("weekly units have a temporary target, undo, offline progress and a final a
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
-  await page.getByLabel("Einheiten als Standard").fill("3");
+  const picker = page.getByRole("combobox", { name: "Einheiten als Standard" });
+  await expect(button(page, "Eine Einheit weniger")).toBeDisabled();
+  await picker.selectOption("50");
+  await expect(button(page, "Eine Einheit mehr")).toBeDisabled();
+  await picker.selectOption("2");
+  await button(page, "Eine Einheit mehr").click();
+  await expect(picker).toHaveValue("3");
   await button(page, "Speichern").click();
   await button(page, "Aktuell").click();
   await page.getByText("Training", { exact: true }).click();
   await button(page, "Wochenziel ändern").click();
-  await page.getByLabel("Einheiten für diesen Zeitraum").fill("2");
+  await button(page, "Eine Einheit weniger").click();
   await button(page, "Speichern").click();
   await expect(page.getByText(/0 von 2 Einheiten/)).toBeVisible();
   await button(page, "Einheit abgeschlossen").click();
@@ -158,7 +164,9 @@ test("weekly units have a temporary target, undo, offline progress and a final a
   await expect(page.getByText("Training", { exact: true })).toHaveCount(0);
   await button(page, "Abgeschlossen").click();
   await page.getByText("Training", { exact: true }).click();
-  await expect(page.getByText("2 von 2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("2 von 2 Einheiten", { exact: true }),
+  ).toBeVisible();
   await page.clock.fastForward(36 * 3600 * 1000);
   await button(page, "Aktuell").click();
   await expect(page.getByText(/0 von 3 Einheiten/)).toBeVisible();

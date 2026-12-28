@@ -155,7 +155,7 @@ it("upgrades v2 storage and backup to single units, rejecting invalid v3 progres
   });
   const json = serialize(restored, now);
   expect(parseBackup(json)).toEqual(restored);
-  for (const value of [0, -1, 1.5, 2]) {
+  for (const value of [0, -1, 1.5, 2, 51]) {
     expect(() =>
       parseBackup(
         json.replace('"unitOverride": 3', '"unitOverride": ' + value),

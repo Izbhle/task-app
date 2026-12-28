@@ -8,7 +8,7 @@ Choose **Vorsätze → Neuer Vorsatz → Wiederholung** or edit an existing goal
 
 Changing an open goal takes effect immediately and preserves any temporary target and notes. If it is already done or skipped, the editor shows when the new schedule will start. The archived result stays unchanged. After time away, the app records each missed open period once.
 
-Set **Einheiten als Standard** under **Vorsätze**. To adjust just this day, week or month, open the goal in **Aktuell**, choose the target edit button and change **Einheiten für diesen Zeitraum**. The card shows completed units against the target. **Einheit abgeschlossen** records one unit. The last unit uses the original completion button. The archive preserves partial counts when a period ends.
+Set **Einheiten als Standard** under **Vorsätze**. Use − and + or tap the number to pick 1–50 on any schedule. To adjust just this day, week or month, open the goal in **Aktuell**, choose the target edit button and change **Einheiten für diesen Zeitraum**. Each segment on the card represents one unit. The number beside the bar shows the exact count. **Einheit abgeschlossen** records one unit. The last unit uses the original completion button. The archive preserves partial counts when a period ends.
 
 Existing goals start with one unit. Export before updating. This build reads v1, v2 and v3 backups and writes v3. Earlier builds cannot open upgraded data.
 

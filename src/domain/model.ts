@@ -53,7 +53,8 @@ export const goalV2 = z.strictObject({
   periodNotes: z.string().nullable(),
   status: z.enum(["Offen", "Erledigt", "Ausgesetzt"]),
 });
-const count = z.int().positive();
+export const unitLimit = 50;
+const count = z.int().positive().max(unitLimit);
 const goal = goalV2.extend({
   defaultUnits: count,
   unitOverride: count.nullable(),

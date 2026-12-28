@@ -1,3 +1,4 @@
+import { UnitProgress } from "./GoalUnits";
 import { useState, type ReactNode } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import {
@@ -272,13 +273,6 @@ function GoalCard({
   const notes = currentPeriod ? (g.periodNotes ?? g.notes) : g.notes;
   const units = unitTarget(g);
   const partial = g.completedUnits + 1 < units;
-  const progress = currentPeriod
-    ? units > 1
-      ? g.completedUnits + " von " + units + " Einheiten · "
-      : ""
-    : g.defaultUnits > 1
-      ? g.defaultUnits + " Einheiten · "
-      : "";
   function finish(status: "Erledigt" | "Ausgesetzt") {
     return save(
       (s, n) => {
@@ -301,10 +295,15 @@ function GoalCard({
       icon={<Repeat2 size={21} />}
       title={g.title}
       subtitle={
-        text.label +
-        " · " +
-        progress +
-        (currentPeriod ? target || text.target + " offen" : g.status)
+        <>
+          {text.label} ·{" "}
+          {currentPeriod ? target || text.target + " offen" : g.status}
+          {currentPeriod ? (
+            <UnitProgress done={g.completedUnits} total={units} />
+          ) : (
+            g.defaultUnits > 1 && " · " + g.defaultUnits + " Einheiten"
+          )}
+        </>
       }
     >
       <Detail label="Nächste Wiederholung" value={dateLabel(reset, true)} />
@@ -393,12 +392,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
             label={periodText[h.frequency].unit}
             value={periodRange(h.frequency, h.periodStart)}
           />
-          {h.units > 1 && (
-            <Detail
-              label="Einheiten"
-              value={h.completedUnits + " von " + h.units}
-            />
-          )}
+          <UnitProgress done={h.completedUnits} total={h.units} />
           <Typography>{h.target}</Typography>
         </>
       ) : (

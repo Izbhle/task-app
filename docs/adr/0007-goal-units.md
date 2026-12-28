@@ -8,7 +8,7 @@ An intention can require several sessions within one calendar period. The text t
 
 ## Decision
 
-Store a positive integer default, a nullable period override and a completed count on the goal. The same rules apply to every frequency. Each unit is an undoable transaction. The final unit closes the goal and snapshots the count and total. Skipping and expiration preserve partial progress. The next boundary clears progress and the override.
+Use the same 1–50 range for all frequencies. Store a positive integer default, a nullable period override and a completed count on the goal. The same rules apply to every frequency. Each unit is an undoable transaction. The final unit closes the goal and snapshots the count and total. Skipping and expiration preserve partial progress. The next boundary clears progress and the override.
 
 Keep at least one unit outstanding while open. When a lower default would complete a goal implicitly, preserve its current target until reset. A finished goal keeps its original total even if the default changes. Changing frequency preserves progress.
 

@@ -15,7 +15,7 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 | T09 | Nicht geprüft | Manual future availability override and multiple active tasks passed. Repeat full mixed location, profile and critical sequence.                                                     |
 | T10 | Bestanden     | Direct acceptance, notes, cancellation and inverse write with no duplicate.                                                                                                          |
 | T11 | Bestanden     | Weekly goal before active task in browser, critical and acceptance ordering in rules.                                                                                                |
-| T12 | Bestanden     | Daily, weekly and monthly unit counts, overrides, undo and resets. Frequency changes apply immediately when open and at the old reset when closed.                                   |
+| T12 | Bestanden     | Daily, weekly and monthly units, 1–50 picker, overrides, undo and resets. Frequency changes apply immediately when open and at the old reset when closed.                            |
 | T13 | Bestanden     | Missed weeks and months, repeated open, clock reversal, deleted history and mixed schedules.                                                                                         |
 | T14 | Nicht geprüft | Partial ISO weeks, week 53, leap day, 23/25-hour days, skipped midnight and shared or independent resets passed. Suspend and resume a real device over a boundary.                   |
 | T15 | Nicht geprüft | Linked removal, archive labels and undo with restored selection passed. Verify replacement and immediate expiry confirmation on-device.                                              |

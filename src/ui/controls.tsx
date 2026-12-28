@@ -91,7 +91,7 @@ type TileProps = {
   id: string;
   title: string;
   icon: ReactNode;
-  subtitle: string;
+  subtitle: ReactNode;
   purple?: boolean;
   urgent?: boolean;
   children: ReactNode;
@@ -138,7 +138,7 @@ export function Tile({
         >
           {icon}
         </Box>
-        <Box component="span" minWidth={0}>
+        <Box component="span" minWidth={0} flex={1}>
           <Typography
             component="span"
             display="block"

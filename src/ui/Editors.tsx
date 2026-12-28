@@ -1,3 +1,4 @@
+import { UnitPicker } from "./GoalUnits";
 import { useState } from "react";
 import {
   Alert,
@@ -28,6 +29,7 @@ import {
 import {
   newGoal,
   unitTarget,
+  unitLimit,
   newTicket,
   priorities,
   type Goal,
@@ -242,38 +244,30 @@ export function GoalEditor({
   const [nextTarget, setNextTarget] = useState(
     g.nextSchedule?.standard ?? g.standard,
   );
-  const [unitInput, setUnitInput] = useState<string | null>(null);
-  const unitValue =
-    unitInput ?? String(currentPeriod ? unitTarget(g) : g.defaultUnits);
-  const units = Number(unitValue);
+  const [unitInput, setUnitInput] = useState<number | null>(null);
+  const units = unitInput ?? (currentPeriod ? unitTarget(g) : g.defaultUnits);
   const minimum = currentPeriod ? g.completedUnits + 1 : 1;
-  const validUnits =
-    /^[0-9]+$/.test(unitValue) &&
-    Number.isSafeInteger(units) &&
-    units >= minimum;
   const futureOnly =
     g.status !== "Offen" ||
     g.unitOverride !== null ||
     units <= g.completedUnits;
   const unitField = (
-    <TextField
+    <UnitPicker
       label={
         currentPeriod
           ? "Einheiten für diesen Zeitraum"
           : "Einheiten als Standard"
       }
-      value={unitValue}
-      slotProps={{ htmlInput: { inputMode: "numeric" } }}
-      onChange={(e) => setUnitInput(e.target.value)}
-      error={!validUnits}
-      helperText={
-        !validUnits
-          ? "Ganze Zahl ab " + minimum + " eingeben."
-          : currentPeriod
-            ? g.completedUnits + " abgeschlossen · Standard: " + g.defaultUnits
-            : futureOnly
-              ? "Gilt ab der nächsten Wiederholung."
-              : "Pro Wiederholung"
+      value={units}
+      onChange={setUnitInput}
+      minimum={minimum}
+      maximum={unitLimit}
+      hint={
+        currentPeriod
+          ? g.completedUnits + " abgeschlossen · Standard: " + g.defaultUnits
+          : futureOnly
+            ? "Gilt ab der nächsten Wiederholung."
+            : "Pro Wiederholung"
       }
     />
   );
@@ -285,7 +279,6 @@ export function GoalEditor({
   const save = useFormSave(currentSave);
   const [invalid, setInvalid] = useState(false);
   async function submit() {
-    if (!validUnits) return;
     if (!g.title.trim()) {
       setInvalid(true);
       return;
@@ -356,8 +349,7 @@ export function GoalEditor({
           <Button
             onClick={() => {
               set({ ...g, override: null });
-              if (g.defaultUnits >= minimum)
-                setUnitInput(String(g.defaultUnits));
+              if (g.defaultUnits >= minimum) setUnitInput(g.defaultUnits);
             }}
           >
             Standard übernehmen
