@@ -12,5 +12,6 @@
     <circle cx="136" cy="186" r="16"/>
     <circle cx="179" cy="189" r="17"/>
   </g>
-  <path d="M215 222 281 300 396 138" stroke="#FFF" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="218" y="130" width="202" height="202" rx="50" fill="none" stroke="#FFF" stroke-width="21"/>
+  <path d="M266 230 304 270 374 190" stroke="#FFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 </svg>

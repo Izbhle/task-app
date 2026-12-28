@@ -2,11 +2,11 @@
 
 ## Starting point
 
-Branch `design/route-check` from `058b8eb`. Replace the app logo with the supplied checkmark and dotted roadmap artwork. T18 covers installation and offline use; this change does not alter application behavior.
+Branch `design/route-check` from `058b8eb`. Replace the app logo with the supplied rounded-box checkmark and dotted roadmap artwork. T18 covers installation and offline use; this change does not alter application behavior.
 
 ## What changed
 
-Replaced `public/mark.svg`, `public/icon-192.png`, `public/icon-512.png` and `public/apple-touch-icon.png` with the supplied artwork. Existing icon paths and manifest settings remain in place. There is no data migration or new runtime dependency.
+Replaced `public/mark.svg`, `public/icon-192.png`, `public/icon-512.png` and `public/apple-touch-icon.png` with the supplied revised artwork, retaining the dotted curve and placing the checkmark inside a rounded box. Existing icon paths and manifest settings remain in place. There is no data migration or new runtime dependency.
 
 ## Verification
 
