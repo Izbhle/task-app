@@ -6,6 +6,7 @@
 2. Identify the user outcome and corresponding T01–T20 cases in docs/acceptance.md. Pick a small end-to-end change. Implement, run checks, inspect the result and repair failures autonomously. Record unresolved product choices. Ask only when scope, authority or a consequential choice is unclear.
 3. Work in the one root application. Use focused feature branches and PRs into main. PRs and main pushes run checks only. Publish GitHub Pages only when the owner requests a release. Push a fresh vMAJOR.MINOR.PATCH tag on the approved main commit and verify the live build. A request to change code alone does not authorize a merge, release, changing repository settings or uploading user data.
 4. Skip desktop previews and standalone desktop downloads. Share the GitHub PR and verification results for review. Keep running automated browser tests.
+5. Follow the [small-task workflow](docs/small-tasks.md) when the owner requests the two-subagent procedure.
 
 ## Design contract
 
