@@ -8,7 +8,7 @@ feature/goal-intervals from main at 2ed9a26. The owner requested daily, weekly a
 
 - src/domain/calendar.ts and changes.ts replace Monday-only advancement with per-goal calendar resets. Preserve overrides and notes on an open edit. Queue a new frequency and standard together when a goal is completed or skipped. Leave unrelated tasks and goals alone.
 - src/domain/model.ts and src/data/ migrate Dexie and JSON v1 to v2. Weekly remains the default. Old backup imports and weekly history IDs are preserved. [ADR 0005](../adr/0005-goal-intervals.md) records the first short period after a frequency change, migration and rollback constraints.
-- src/ui/ adds the frequency selector, next reset date, German labels, archive ranges and separate optional reminders. The narrow editor stacks the three choices. README.md and AGENTS.md describe the new behavior.
+- src/ui/ adds the frequency selector, next reset date, German labels, archive ranges and separate optional reminders. The narrow editor stacks the three choices. README.md and AGENTS.md describe the new behavior. The owner prefers GitHub review without desktop previews. This preference is recorded in AGENTS.md.
 
 ## Verification
 
