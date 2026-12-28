@@ -8,7 +8,8 @@ import {
   List,
   Zap,
 } from "lucide-react";
-import { day, local, isoWeek, dateLabel, time } from "../domain/calendar";
+import { periodText, periodLabel, periodRange } from "./periods";
+import { day, local, nextReset, dateLabel, time } from "../domain/calendar";
 import {
   type Ticket,
   type State,
@@ -23,7 +24,7 @@ import {
   ordered,
 } from "../domain/schedule";
 import {
-  closeWeek,
+  closePeriod,
   endTask,
   reorder,
   requireItem,
@@ -50,11 +51,11 @@ const emptyText = [
   ["Noch nichts vorgeplant", "Plane deine erste Aufgabe. Ein Titel genügt."],
   [
     "Noch keine Einträge",
-    "Hier findest du beendete Aufgaben und vergangene Wochenziele.",
+    "Hier findest du beendete Aufgaben und vergangene Ziele.",
   ],
   [
     "Noch keine Vorsätze",
-    "Lege ein Wochenziel fest, das jeden Montag neu beginnt.",
+    "Lege ein Ziel für jeden Tag, jede Woche oder jeden Monat fest.",
   ],
 ];
 function Empty({ board }: { board: Board }) {
@@ -262,16 +263,20 @@ function GoalCard({
   actions?: ReactNode;
 }) {
   const { save, board, editGoal } = props;
-  const weekly = board === "Aktuell";
-  const target = weekly ? (g.override ?? g.standard) : g.standard;
-  const notes = weekly ? (g.weekNotes ?? g.notes) : g.notes;
+  const text = periodText[g.frequency];
+  const reset = nextReset(g.frequency, g.periodStart);
+  const currentPeriod = board === "Aktuell";
+  const target = currentPeriod ? (g.override ?? g.standard) : g.standard;
+  const notes = currentPeriod ? (g.periodNotes ?? g.notes) : g.notes;
   function finish(status: "Erledigt" | "Ausgesetzt") {
     return save(
       (s, n) => {
         const current = requireItem(s.goals, g.id);
-        if (current.week !== g.week)
-          throw new RuleError("Die Woche hat gewechselt. Bitte erneut prüfen.");
-        closeWeek(s, current, status, n);
+        if (current.periodStart !== g.periodStart)
+          throw new RuleError(
+            "Der Zeitraum hat gewechselt. Bitte erneut prüfen.",
+          );
+        closePeriod(s, current, status, n);
       },
       status,
       true,
@@ -284,31 +289,37 @@ function GoalCard({
       icon={<Repeat2 size={21} />}
       title={g.title}
       subtitle={
-        weekly
-          ? "Vorsatz · " + (target || "Diese Woche offen")
-          : "Diese Woche " + g.status.toLowerCase()
+        text.label +
+        " · " +
+        (currentPeriod ? target || text.target + " offen" : g.status)
       }
     >
-      {target && (
-        <Typography className="notes">
-          {weekly ? "Wochenziel" : "Standard"} · {target}
+      <Detail label="Nächste Wiederholung" value={dateLabel(reset, true)} />
+      {g.nextSchedule && (
+        <Typography variant="body2" color="secondary">
+          {periodText[g.nextSchedule.frequency].label} ab{" "}
+          {dateLabel(reset, true)}
+          {g.nextSchedule.standard && " · " + g.nextSchedule.standard}
         </Typography>
+      )}
+      {!currentPeriod && target && (
+        <Typography className="notes">Standard · {target}</Typography>
       )}
       {notes && <Typography className="notes">{notes}</Typography>}
       <Button variant="outlined" color="secondary" onClick={() => editGoal(g)}>
-        {weekly ? "Wochenziel ändern" : "Bearbeiten"}
+        {currentPeriod ? text.target + " ändern" : "Bearbeiten"}
       </Button>
-      {weekly ? (
+      {currentPeriod ? (
         <>
           <Button
             color="secondary"
             variant="contained"
             onClick={() => finish("Erledigt")}
           >
-            Für diese Woche erledigt
+            {text.forPeriod} erledigt
           </Button>
           <Button color="secondary" onClick={() => finish("Ausgesetzt")}>
-            Für diese Woche aussetzen
+            {text.forPeriod} aussetzen
           </Button>
         </>
       ) : (
@@ -326,7 +337,7 @@ function GoalCard({
               )
             }
           >
-            Abgeschlossene Wochen bleiben erhalten.
+            Bisherige Einträge bleiben im Archiv.
           </Remove>
         </>
       )}
@@ -334,16 +345,16 @@ function GoalCard({
   );
 }
 function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
-  const weekly = h.kind === "week",
-    title = weekly ? h.title : h.task.title,
-    notes = weekly ? h.notes : h.task.notes;
+  const period = h.kind === "period",
+    title = period ? h.title : h.task.title,
+    notes = period ? h.notes : h.task.notes;
   return (
     <Tile
       id={h.id}
       title={title}
-      purple={weekly}
+      purple={period}
       icon={
-        weekly ? (
+        period ? (
           <Repeat2 />
         ) : h.status === "Abgeschlossen" ? (
           <CircleCheck size={21} />
@@ -352,22 +363,22 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
         )
       }
       subtitle={
-        h.status + " · " + (weekly ? isoWeek(h.week) : time(h.ended) + " Uhr")
+        h.status +
+        " · " +
+        (period
+          ? periodLabel(h.frequency, h.periodStart)
+          : time(h.ended) + " Uhr")
       }
     >
       <Detail
         label={h.status}
         value={dateLabel(h.ended, true) + " · " + time(h.ended) + " Uhr"}
       />
-      {weekly ? (
+      {period ? (
         <>
           <Detail
-            label="Woche"
-            value={
-              dateLabel(local(h.week)) +
-              " – " +
-              dateLabel(local(h.week, 6), true)
-            }
+            label={periodText[h.frequency].unit}
+            value={periodRange(h.frequency, h.periodStart)}
           />
           <Typography>{h.target}</Typography>
         </>
@@ -439,8 +450,8 @@ export function Boards(props: Props) {
             )}
           />
           <Typography color="text.secondary" variant="body2" mt={2}>
-            Das Standardziel gilt ab Wochenbeginn. In „Aktuell“ kannst du es für
-            diese Woche ändern oder den Vorsatz aussetzen.
+            Jeder Vorsatz startet mit seinem Standardziel. In „Aktuell“ kannst
+            du das Ziel für den laufenden Zeitraum ändern oder aussetzen.
           </Typography>
         </>
       ) : (

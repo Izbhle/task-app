@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { local, monday } from "./calendar";
+import { frequencies, periodStart, type Frequency } from "./calendar";
 
 const name = z.string().trim().min(1);
 const id = z.uuid();
@@ -38,37 +38,43 @@ const ticket = z
     accepted: stamp.nullable(),
   })
   .refine((t) => !t.important || t.due !== null);
-const weekStart = date.refine((d) => monday(local(d)) === d);
+const frequency = z.enum(frequencies);
+const reminder = z.strictObject({
+  enabled: z.boolean(),
+  seen: date.nullable(),
+});
 const goal = z.strictObject({
   ...common,
   standard: z.string(),
-  week: weekStart,
+  frequency,
+  periodStart: date,
   override: z.string().nullable(),
-  weekNotes: z.string().nullable(),
+  nextSchedule: z.strictObject({ frequency, standard: z.string() }).nullable(),
+  periodNotes: z.string().nullable(),
   status: z.enum(["Offen", "Erledigt", "Ausgesetzt"]),
 });
-const archive = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("task"),
-    id,
-    ended: stamp,
-    status: z.enum(["Abgeschlossen", "Abgebrochen", "Abgelaufen"]),
-    task: ticket,
-    locations: z.array(name),
-    windows: z.array(name),
-  }),
-  z.strictObject({
-    kind: z.literal("week"),
-    id: name,
-    ended: stamp,
-    status: z.enum(["Erledigt", "Ausgesetzt"]),
-    goalId: id,
-    week: weekStart,
-    title: name,
-    notes: z.string(),
-    target: z.string(),
-  }),
-]);
+export const taskEntry = z.strictObject({
+  kind: z.literal("task"),
+  id,
+  ended: stamp,
+  status: z.enum(["Abgeschlossen", "Abgebrochen", "Abgelaufen"]),
+  task: ticket,
+  locations: z.array(name),
+  windows: z.array(name),
+});
+const periodEntry = z.strictObject({
+  kind: z.literal("period"),
+  id: name,
+  ended: stamp,
+  status: z.enum(["Erledigt", "Ausgesetzt"]),
+  goalId: id,
+  frequency,
+  periodStart: date,
+  title: name,
+  notes: z.string(),
+  target: z.string(),
+});
+const archive = z.discriminatedUnion("kind", [taskEntry, periodEntry]);
 export const schema = z
   .strictObject({
     tasks: z.array(ticket),
@@ -77,13 +83,12 @@ export const schema = z
     goals: z.array(goal),
     history: z.array(archive),
     selected: refs,
-    weekHint: z.boolean(),
+    reminders: z.record(frequency, reminder),
     backupHint: z.boolean(),
     badge: z.boolean(),
     permanentUndo: z.boolean(),
     lastExport: stamp.nullable(),
     started: stamp,
-    seenWeek: weekStart.nullable(),
   })
   .refine((s) => {
     const ids = [
@@ -103,16 +108,22 @@ export const schema = z
           t.places.every((i) => places.has(i)) &&
           t.profiles.every((i) => profiles.has(i)),
       ) &&
+      s.goals.every(
+        (g) =>
+          !g.nextSchedule ||
+          (g.status !== "Offen" && g.frequency !== g.nextSchedule.frequency),
+      ) &&
       s.history.every((h) =>
         h.kind === "task"
           ? h.id === h.task.id &&
             (h.status === "Abgelaufen" || h.task.accepted !== null)
-          : h.id === weekId(h.goalId, h.week) &&
+          : h.id === periodId(h.goalId, h.periodStart) &&
             !s.goals.some(
               (g) =>
                 g.id === h.goalId &&
-                (g.week < h.week ||
-                  (g.week === h.week && g.status !== h.status)),
+                (g.periodStart < h.periodStart ||
+                  (g.periodStart === h.periodStart &&
+                    (g.status !== h.status || g.frequency !== h.frequency))),
             ),
       )
     );
@@ -123,7 +134,7 @@ export type Goal = State["goals"][number];
 export type Entry = State["history"][number];
 export type Profile = State["profiles"][number];
 export type Place = State["places"][number];
-export const weekId = (id: string, week: string) => id + "/" + week;
+export const periodId = (id: string, start: string) => id + "/" + start;
 export function empty(now: number): State {
   return {
     tasks: [],
@@ -132,13 +143,16 @@ export function empty(now: number): State {
     profiles: [],
     places: [],
     selected: [],
-    weekHint: false,
+    reminders: {
+      daily: { enabled: false, seen: null },
+      weekly: { enabled: false, seen: null },
+      monthly: { enabled: false, seen: null },
+    },
     backupHint: false,
     badge: false,
     permanentUndo: false,
     lastExport: null,
     started: now,
-    seenWeek: null,
   };
 }
 export function newTicket(id: string, now: number): Ticket {
@@ -157,15 +171,21 @@ export function newTicket(id: string, now: number): Ticket {
     created: now,
   };
 }
-export function newGoal(id: string, now: number): Goal {
+export function newGoal(
+  id: string,
+  now: number,
+  frequency: Frequency = "weekly",
+): Goal {
   return {
     id,
     title: "",
     notes: "",
     standard: "",
-    week: monday(now),
+    frequency,
+    periodStart: periodStart(frequency, now),
+    nextSchedule: null,
     override: null,
-    weekNotes: null,
+    periodNotes: null,
     status: "Offen",
     rank: 0,
     created: now,

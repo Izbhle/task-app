@@ -5,12 +5,13 @@
 1. Read this file, README.md, docs/adr/ and the latest entry in docs/sessions/. Check branch, remote, status and recent commits. Preserve unrelated edits.
 2. Identify the user outcome and corresponding T01–T20 cases in docs/acceptance.md. Pick a small end-to-end change. Implement, run checks, inspect the result and repair failures autonomously. Record unresolved product choices. Ask only when scope, authority or a consequential choice is unclear.
 3. Work in the one root application. Respect the requested branch. Direct work on main is for the initial scaffold. Once the app settles, use focused feature branches and PRs into main. A request to change code does not authorize deployment, changing repository settings or uploading user data.
+4. Skip desktop previews and standalone desktop downloads. Share the GitHub PR and verification results for review. Keep running automated browser tests.
 
 ## Design contract
 
 - German interface for one person on one iPhone. Empty first launch. Cold start on Aktuell. Keep Aktuell, Vorgeplant, Abgeschlossen, Vorsätze in that order. Settings via the gear, return to the same board.
-- Protect attention. Aktuell lists open weekly intentions first, then critical work by effective deadline, then other work by acceptance. Nächste Aufgabe asks for places and takes exactly one eligible task. Never offer alternatives there. Manual choice lives in Vorgeplant. Allow multiple active tasks.
-- Weekly goals are free text. Allow a one-week override. Monday starts fresh. Preserve the actual outcome neutrally, without scores, streaks or failure colors.
+- Protect attention. Aktuell lists open intentions first in their manual order, then critical work by effective deadline, then other work by acceptance. Nächste Aufgabe asks for places and takes exactly one eligible task. Never offer alternatives there. Manual choice lives in Vorgeplant. Allow multiple active tasks.
+- Goals use free text with a target and notes for the current period. Each resets independently at local midnight daily, on Monday or on the first of each month. Weekly is the default. Change open schedules immediately and finished schedules at their old boundary. See ADR 0005. Preserve the actual outcome neutrally, without scores, streaks or failure colors.
 - Follow the handover’s quiet mobile layout. Pale gray-green canvas, dark forest type, generous rounded white MUI accordions, violet repeat icon and tint for intentions, deep green primary button above persistent navigation. Reserve red plus symbol and words for urgent warnings. Keep dates local, 24-hour time, optional fields tucked away and the title immediately editable.
 - Use central theme tokens, system fonts and bundled assets. Support 320px, enlarged text, safe areas, light/dark, reduced motion, visible focus, meaningful labels, keyboard alternatives to dragging and roughly 44px targets. Check actual screens and keyboard flows.
 - Private by design. Keep all personal state on-device. No accounts, telemetry, runtime CDN, remote data access, location lookup or cloud sync. Never put user content in URLs, logs, fixtures, caches or commits.

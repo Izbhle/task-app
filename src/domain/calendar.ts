@@ -18,7 +18,9 @@ export function monday(ms: number) {
 }
 export function isoWeek(start: string) {
   const thursday = new Date(start + "T00:00Z");
-  thursday.setUTCDate(thursday.getUTCDate() + 3);
+  // A new weekly schedule can start midweek. ISO years follow that week's Thursday.
+  const daysSinceMonday = (thursday.getUTCDay() + 6) % 7;
+  thursday.setUTCDate(thursday.getUTCDate() + 3 - daysSinceMonday);
   const year = thursday.getUTCFullYear();
   const week =
     Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000)) +
@@ -42,4 +44,35 @@ export function minuteLabel(m: number) {
 export function minutes(s: string) {
   const [h, m] = s.split(":").map(Number);
   return h * 60 + m;
+}
+
+export const frequencies = ["daily", "weekly", "monthly"] as const;
+export type Frequency = (typeof frequencies)[number];
+
+export function periodStart(frequency: Frequency, ms: number) {
+  switch (frequency) {
+    case "daily":
+      return day(ms);
+    case "weekly":
+      return monday(ms);
+    case "monthly":
+      return day(ms).slice(0, 7) + "-01";
+  }
+}
+
+// A schedule change can start partway through a calendar week or month.
+// Find the next calendar boundary, even for these shorter first periods.
+export function nextReset(frequency: Frequency, start: string) {
+  switch (frequency) {
+    case "daily":
+      return local(start, 1);
+    case "weekly":
+      return local(monday(local(start)), 7);
+    case "monthly": {
+      const first = new Date(local(start));
+      first.setMonth(first.getMonth() + 1, 1);
+      // A DST gap at the original midnight must not shift the next month.
+      return first.setHours(0, 0, 0, 0);
+    }
+  }
 }

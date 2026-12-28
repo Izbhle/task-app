@@ -1,3 +1,4 @@
+import { migrateV1 } from "./migrate";
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import { schema, empty, type State } from "../domain/model";
@@ -54,6 +55,18 @@ export function createStore(
 ) {
   const db = new Dexie(dbName);
   db.version(1).stores({ workspace: "id" });
+  db.version(2)
+    .stores({ workspace: "id" })
+    .upgrade(async (tx) => {
+      const workspace = tx.table("workspace");
+      const row = await workspace.get(1);
+      if (row)
+        await workspace.put({
+          ...row,
+          version: row.version + 1,
+          data: migrateV1(row.data),
+        });
+    });
   const table: Table<Snapshot & { id: number }, number> = db.table("workspace");
   async function transact(
     expected?: number,
@@ -86,15 +99,22 @@ export function createStore(
 export const store = createStore();
 const backup = z.strictObject({
   format: z.literal("izbhle-task-app"),
-  version: z.literal(1),
+  version: z.literal(2),
   exportedAt: z.iso.datetime(),
   data: schema,
 });
+const readableBackup = z.discriminatedUnion("version", [
+  backup,
+  backup.extend({
+    version: z.literal(1),
+    data: z.unknown().transform(migrateV1),
+  }),
+]);
 export function serialize(data: State, now: number) {
   return JSON.stringify(
     backup.parse({
       format: "izbhle-task-app",
-      version: 1,
+      version: 2,
       exportedAt: new Date(now).toISOString(),
       data,
     }),
@@ -104,7 +124,7 @@ export function serialize(data: State, now: number) {
 }
 export function parseBackup(text: string) {
   try {
-    return backup.parse(JSON.parse(text)).data;
+    return readableBackup.parse(JSON.parse(text)).data;
   } catch {
     throw new RuleError(
       "Ungültige oder nicht unterstützte Sicherung. Deine Daten bleiben erhalten.",
