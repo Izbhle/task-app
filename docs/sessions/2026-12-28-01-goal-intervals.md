@@ -14,6 +14,8 @@ feature/goal-intervals from main at 2ed9a26. The owner requested daily, weekly a
 
 Debian 13, Node 24, Europe/Berlin fixtures. npm run check passed formatting, lint, 29 Vitest cases, strict types and the build. npm run e2e passed all 22 Chromium and WebKit runs. Domain and migration cases cover leap days, DST, clock reversal, catch-up, open and finished edits, failed upgrade rollback and backup compatibility. Browser scenarios exercise local midnight while offline. The reminder test initially checked the switch before the database commit. It now waits for the checked state after each click.
 
+The first PR run exposed a race in the deferred schedule test. Wait for the saved schedule before reload and for the empty board before advancing the clock. The revised test passed four consecutive runs per browser.
+
 For the local upgrade check, serve the previously released 1f1b42e build and this branch in sequence at the same /task-app/ origin. Open a controlled v1 window, set a weekly override and leave a new draft open. Request a worker update, verify the draft stays while the new worker waits, close the old client and reopen. Check the migrated goal again offline. Chromium and WebKit passed. A WebKit run timed out during fixture setup while other browsers ran. An isolated rerun with reduced motion passed. This feature was not published.
 
 ## Next session

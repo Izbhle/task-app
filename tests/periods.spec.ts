@@ -82,10 +82,10 @@ test("a completed goal changes frequency at its old reset and preserves the snap
   page,
 }) => {
   await create(page, "Yoga", "Täglich", "Tagesziel", "Atmen");
-  await page.getByText("Yoga", { exact: true }).click();
   await button(page, "Aktuell").click();
   await page.getByText("Yoga", { exact: true }).click();
   await button(page, "Für heute erledigt").click();
+  await expect(page.getByRole("heading", { name: "Alles frei" })).toBeVisible();
   await button(page, "Vorsätze").click();
   await page.getByText("Yoga", { exact: true }).click();
   await button(page, "Bearbeiten").click();
@@ -93,7 +93,10 @@ test("a completed goal changes frequency at its old reset and preserves the snap
   await expect(page.getByText(/Monatlich ab 31\. Jan/)).toBeVisible();
   await page.getByLabel("Monatsziel als Standard").fill("Kurs");
   await button(page, "Speichern").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/Monatlich ab 31\. Jan.*Kurs/)).toBeVisible();
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Alles frei" })).toBeVisible();
   await expect(page.getByText("Yoga", { exact: true })).toHaveCount(0);
   await page.clock.fastForward(12 * 3600 * 1000);
   await expect(page.getByText("Monatlich · Kurs")).toBeVisible();
