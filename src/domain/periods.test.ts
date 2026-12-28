@@ -1,7 +1,13 @@
 import { expect, it } from "vitest";
 import { day, local, nextReset, periodStart, type Frequency } from "./calendar";
-import { closePeriod, reconcile, updateSchedule } from "./changes";
-import { empty, newGoal, type Goal } from "./model";
+import {
+  recordUnit,
+  setUnitDefault,
+  closePeriod,
+  reconcile,
+  updateSchedule,
+} from "./changes";
+import { unitTarget, empty, newGoal, type Goal } from "./model";
 
 it.each([
   ["daily", "2028-02-28", "2028-02-28", "2028-02-29"],
@@ -175,4 +181,47 @@ it("does not carry a skipped midnight into the next month", () => {
     if (previous === undefined) delete process.env.TZ;
     else process.env.TZ = previous;
   }
+});
+
+it.each(["daily", "weekly", "monthly"] as const)(
+  "archives partial %s progress and restores the default",
+  (frequency) => {
+    const now = local("2027-01-31", 0, 720);
+    const s = empty(now);
+    const g = newGoal(crypto.randomUUID(), now, frequency);
+    s.goals.push(g);
+    setUnitDefault(g, 3);
+    recordUnit(s, g, now);
+    expect(g.status).toBe("Offen");
+    expect(s.history).toHaveLength(0);
+    setUnitDefault(g, 1);
+    expect(unitTarget(g)).toBe(3);
+    reconcile(s, local("2027-02-01"));
+    expect(s.history[0]).toMatchObject({
+      units: 3,
+      completedUnits: 1,
+      status: "Ausgesetzt",
+    });
+    expect(g.completedUnits).toBe(0);
+    expect(unitTarget(g)).toBe(1);
+  },
+);
+
+it("keeps progress through a frequency change and freezes the finished result", () => {
+  const now = local("2027-01-31", 0, 720);
+  const s = empty(now);
+  const g = newGoal(crypto.randomUUID(), now);
+  s.goals.push(g);
+  setUnitDefault(g, 2);
+  recordUnit(s, g, now);
+  updateSchedule(g, "monthly", "", now);
+  recordUnit(s, g, now);
+  setUnitDefault(g, 5);
+  expect(() => recordUnit(s, g, now)).toThrow();
+  expect(s.history).toMatchObject([
+    { units: 2, completedUnits: 2, status: "Erledigt" },
+  ]);
+  expect(unitTarget(g)).toBe(2);
+  reconcile(s, local("2027-02-01"));
+  expect(unitTarget(g)).toBe(5);
 });

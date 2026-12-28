@@ -27,6 +27,7 @@ import {
 } from "../domain/calendar";
 import {
   newGoal,
+  unitTarget,
   newTicket,
   priorities,
   type Goal,
@@ -38,6 +39,7 @@ import {
   RuleError,
   saveTicket,
   updateSchedule,
+  setUnitDefault,
 } from "../domain/changes";
 import { deadline, effective } from "../domain/schedule";
 import { useFormSave, type Save } from "./useWorkspace";
@@ -240,6 +242,41 @@ export function GoalEditor({
   const [nextTarget, setNextTarget] = useState(
     g.nextSchedule?.standard ?? g.standard,
   );
+  const [unitInput, setUnitInput] = useState<string | null>(null);
+  const unitValue =
+    unitInput ?? String(currentPeriod ? unitTarget(g) : g.defaultUnits);
+  const units = Number(unitValue);
+  const minimum = currentPeriod ? g.completedUnits + 1 : 1;
+  const validUnits =
+    /^[0-9]+$/.test(unitValue) &&
+    Number.isSafeInteger(units) &&
+    units >= minimum;
+  const futureOnly =
+    g.status !== "Offen" ||
+    g.unitOverride !== null ||
+    units <= g.completedUnits;
+  const unitField = (
+    <TextField
+      label={
+        currentPeriod
+          ? "Einheiten für diesen Zeitraum"
+          : "Einheiten als Standard"
+      }
+      value={unitValue}
+      slotProps={{ htmlInput: { inputMode: "numeric" } }}
+      onChange={(e) => setUnitInput(e.target.value)}
+      error={!validUnits}
+      helperText={
+        !validUnits
+          ? "Ganze Zahl ab " + minimum + " eingeben."
+          : currentPeriod
+            ? g.completedUnits + " abgeschlossen · Standard: " + g.defaultUnits
+            : futureOnly
+              ? "Gilt ab der nächsten Wiederholung."
+              : "Pro Wiederholung"
+      }
+    />
+  );
   const changing = !!goal && frequency !== g.frequency;
   const deferred = changing && goal.status !== "Offen";
   const standard = deferred ? nextTarget : g.standard;
@@ -248,6 +285,7 @@ export function GoalEditor({
   const save = useFormSave(currentSave);
   const [invalid, setInvalid] = useState(false);
   async function submit() {
+    if (!validUnits) return;
     if (!g.title.trim()) {
       setInvalid(true);
       return;
@@ -259,6 +297,7 @@ export function GoalEditor({
             ...newGoal(g.id, n, frequency),
             title: g.title.trim(),
             standard: g.standard,
+            defaultUnits: units,
             notes: g.notes,
             rank: Math.max(-1, ...s.goals.map((i) => i.rank)) + 1,
           });
@@ -270,6 +309,8 @@ export function GoalEditor({
                 "Zeitraum bereits beendet. Bitte erneut öffnen.",
               );
             old.override = g.override;
+            if (unitInput !== null)
+              old.unitOverride = units === old.defaultUnits ? null : units;
             old.periodNotes = g.periodNotes;
           } else {
             if (old.periodStart !== g.periodStart)
@@ -277,6 +318,7 @@ export function GoalEditor({
                 "Der Zeitraum hat gewechselt. Bitte erneut öffnen.",
               );
             updateSchedule(old, frequency, standard, n);
+            setUnitDefault(old, units);
             old.title = g.title.trim();
             old.notes = g.notes;
           }
@@ -310,7 +352,14 @@ export function GoalEditor({
             value={g.override ?? g.standard}
             onChange={(e) => set({ ...g, override: e.target.value })}
           />
-          <Button onClick={() => set({ ...g, override: null })}>
+          {unitField}
+          <Button
+            onClick={() => {
+              set({ ...g, override: null });
+              if (g.defaultUnits >= minimum)
+                setUnitInput(String(g.defaultUnits));
+            }}
+          >
             Standard übernehmen
           </Button>
           <Notes
@@ -392,6 +441,7 @@ export function GoalEditor({
                 : set({ ...g, standard: e.target.value })
             }
           />
+          {unitField}
           <Notes value={g.notes} set={(notes) => set({ ...g, notes })} />
         </>
       )}

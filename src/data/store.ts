@@ -1,4 +1,4 @@
-import { migrateV1 } from "./migrate";
+import { migrateV1, migrateV2 } from "./migrate";
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import { schema, empty, type State } from "../domain/model";
@@ -55,18 +55,22 @@ export function createStore(
 ) {
   const db = new Dexie(dbName);
   db.version(1).stores({ workspace: "id" });
-  db.version(2)
-    .stores({ workspace: "id" })
-    .upgrade(async (tx) => {
-      const workspace = tx.table("workspace");
-      const row = await workspace.get(1);
-      if (row)
-        await workspace.put({
-          ...row,
-          version: row.version + 1,
-          data: migrateV1(row.data),
-        });
-    });
+  for (const [version, migrate] of [
+    [2, migrateV1],
+    [3, migrateV2],
+  ] as const)
+    db.version(version)
+      .stores({ workspace: "id" })
+      .upgrade(async (tx) => {
+        const workspace = tx.table("workspace");
+        const row = await workspace.get(1);
+        if (row)
+          await workspace.put({
+            ...row,
+            version: row.version + 1,
+            data: migrate(row.data),
+          });
+      });
   const table: Table<Snapshot & { id: number }, number> = db.table("workspace");
   async function transact(
     expected?: number,
@@ -99,22 +103,26 @@ export function createStore(
 export const store = createStore();
 const backup = z.strictObject({
   format: z.literal("izbhle-task-app"),
-  version: z.literal(2),
+  version: z.literal(3),
   exportedAt: z.iso.datetime(),
   data: schema,
 });
 const readableBackup = z.discriminatedUnion("version", [
   backup,
   backup.extend({
+    version: z.literal(2),
+    data: z.unknown().transform(migrateV2),
+  }),
+  backup.extend({
     version: z.literal(1),
-    data: z.unknown().transform(migrateV1),
+    data: z.unknown().transform(migrateV1).transform(migrateV2),
   }),
 ]);
 export function serialize(data: State, now: number) {
   return JSON.stringify(
     backup.parse({
       format: "izbhle-task-app",
-      version: 2,
+      version: 3,
       exportedAt: new Date(now).toISOString(),
       data,
     }),

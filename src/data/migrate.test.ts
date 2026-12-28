@@ -3,6 +3,7 @@ import Dexie from "dexie";
 import { it, expect } from "vitest";
 import { local } from "../domain/calendar";
 import { closePeriod, updateSchedule } from "../domain/changes";
+import { migrateV1 } from "./migrate";
 import { newGoal } from "../domain/model";
 import { createStore, parseBackup, serialize } from "./store";
 
@@ -64,7 +65,7 @@ it("migrates installed v1 data and a v1 backup identically, preserving IDs and o
   await seed("legacy", data);
   const db = createStore(() => now, "legacy");
   const { snapshot } = await db.transact();
-  expect(snapshot.version).toBe(8);
+  expect(snapshot.version).toBe(9);
   expect(snapshot.data).toEqual(parseBackup(legacyFile));
   expect(snapshot.data.goals[0]).toMatchObject({
     frequency: "weekly",
@@ -109,14 +110,14 @@ it("rolls back a failed upgrade without touching the old workspace", async () =>
     parseBackup(legacyFile.replace("2027-01-04", "2027-01-05")),
   ).toThrow();
 });
-it("round-trips v2 mixed schedules and archives, rejecting inconsistent snapshots", () => {
+it("round-trips v3 mixed schedules and archives, rejecting inconsistent snapshots", () => {
   const s = parseBackup(legacyFile);
   const g = { ...newGoal(crypto.randomUUID(), now, "daily"), title: "Yoga" };
   s.goals.push(g);
   closePeriod(s, g, "Erledigt", now);
   updateSchedule(g, "monthly", "Kurs", now);
   const json = serialize(s, now);
-  expect(JSON.parse(json).version).toBe(2);
+  expect(JSON.parse(json).version).toBe(3);
   expect(parseBackup(json)).toEqual(s);
   expect(() =>
     parseBackup(
@@ -126,4 +127,39 @@ it("round-trips v2 mixed schedules and archives, rejecting inconsistent snapshot
   expect(() =>
     parseBackup(json.replace('"frequency": "daily"', '"frequency": "weekly"')),
   ).toThrow();
+});
+
+it("upgrades v2 storage and backup to single units, rejecting invalid v3 progress", async () => {
+  const original = migrateV1(data);
+  const old = new Dexie("units");
+  old.version(2).stores({ workspace: "id" });
+  await old.table("workspace").put({ id: 1, version: 4, data: original });
+  old.close();
+  const db = createStore(() => now, "units");
+  const { snapshot } = await db.transact();
+  db.close();
+  const restored = parseBackup(
+    JSON.stringify({ ...JSON.parse(legacyFile), version: 2, data: original }),
+  );
+  expect(snapshot.data).toEqual(restored);
+  expect(restored.goals[0]).toMatchObject({
+    defaultUnits: 1,
+    completedUnits: 0,
+    unitOverride: null,
+  });
+  expect(restored.history[0]).toMatchObject({ units: 1, completedUnits: 1 });
+  Object.assign(restored.goals[0], {
+    defaultUnits: 4,
+    unitOverride: 3,
+    completedUnits: 2,
+  });
+  const json = serialize(restored, now);
+  expect(parseBackup(json)).toEqual(restored);
+  for (const value of [0, -1, 1.5, 2]) {
+    expect(() =>
+      parseBackup(
+        json.replace('"unitOverride": 3', '"unitOverride": ' + value),
+      ),
+    ).toThrow();
+  }
 });

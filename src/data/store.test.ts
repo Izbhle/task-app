@@ -72,7 +72,7 @@ it("T17 round trips a full snapshot and rolls back invalid writes", async () => 
   expect(parseBackup(json)).toEqual(snapshot.data);
   for (const bad of [
     "{",
-    json.replace('"version": 2', '"version": 3'),
+    json.replace('"version": 3', '"version": 4'),
     json.replace('"places": []', '"places": ["' + id + '"]'),
     json.replace("Normal", "Invalid"),
   ]) {

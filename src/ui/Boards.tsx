@@ -14,6 +14,7 @@ import {
   type Ticket,
   type State,
   type Goal,
+  unitTarget,
   type Entry,
 } from "../domain/model";
 import {
@@ -25,6 +26,7 @@ import {
 } from "../domain/schedule";
 import {
   closePeriod,
+  recordUnit,
   endTask,
   reorder,
   requireItem,
@@ -268,6 +270,15 @@ function GoalCard({
   const currentPeriod = board === "Aktuell";
   const target = currentPeriod ? (g.override ?? g.standard) : g.standard;
   const notes = currentPeriod ? (g.periodNotes ?? g.notes) : g.notes;
+  const units = unitTarget(g);
+  const partial = g.completedUnits + 1 < units;
+  const progress = currentPeriod
+    ? units > 1
+      ? g.completedUnits + " von " + units + " Einheiten · "
+      : ""
+    : g.defaultUnits > 1
+      ? g.defaultUnits + " Einheiten · "
+      : "";
   function finish(status: "Erledigt" | "Ausgesetzt") {
     return save(
       (s, n) => {
@@ -276,9 +287,10 @@ function GoalCard({
           throw new RuleError(
             "Der Zeitraum hat gewechselt. Bitte erneut prüfen.",
           );
-        closePeriod(s, current, status, n);
+        if (status === "Erledigt") recordUnit(s, current, n);
+        else closePeriod(s, current, status, n);
       },
-      status,
+      status === "Erledigt" && partial ? "Einheit abgeschlossen" : status,
       true,
     );
   }
@@ -291,6 +303,7 @@ function GoalCard({
       subtitle={
         text.label +
         " · " +
+        progress +
         (currentPeriod ? target || text.target + " offen" : g.status)
       }
     >
@@ -316,7 +329,7 @@ function GoalCard({
             variant="contained"
             onClick={() => finish("Erledigt")}
           >
-            {text.forPeriod} erledigt
+            {partial ? "Einheit abgeschlossen" : text.forPeriod + " erledigt"}
           </Button>
           <Button color="secondary" onClick={() => finish("Ausgesetzt")}>
             {text.forPeriod} aussetzen
@@ -380,6 +393,12 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
             label={periodText[h.frequency].unit}
             value={periodRange(h.frequency, h.periodStart)}
           />
+          {h.units > 1 && (
+            <Detail
+              label="Einheiten"
+              value={h.completedUnits + " von " + h.units}
+            />
+          )}
           <Typography>{h.target}</Typography>
         </>
       ) : (

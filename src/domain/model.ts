@@ -43,7 +43,7 @@ const reminder = z.strictObject({
   enabled: z.boolean(),
   seen: date.nullable(),
 });
-const goal = z.strictObject({
+export const goalV2 = z.strictObject({
   ...common,
   standard: z.string(),
   frequency,
@@ -53,6 +53,18 @@ const goal = z.strictObject({
   periodNotes: z.string().nullable(),
   status: z.enum(["Offen", "Erledigt", "Ausgesetzt"]),
 });
+const count = z.int().positive();
+const goal = goalV2.extend({
+  defaultUnits: count,
+  unitOverride: count.nullable(),
+  completedUnits: z.int().nonnegative(),
+});
+export function unitTarget(g: z.infer<typeof goal>) {
+  return g.unitOverride ?? g.defaultUnits;
+}
+function validProgress(status: string, done: number, total: number) {
+  return status === "Erledigt" ? done === total : done < total;
+}
 export const taskEntry = z.strictObject({
   kind: z.literal("task"),
   id,
@@ -62,7 +74,7 @@ export const taskEntry = z.strictObject({
   locations: z.array(name),
   windows: z.array(name),
 });
-const periodEntry = z.strictObject({
+export const periodV2 = z.strictObject({
   kind: z.literal("period"),
   id: name,
   ended: stamp,
@@ -73,6 +85,10 @@ const periodEntry = z.strictObject({
   title: name,
   notes: z.string(),
   target: z.string(),
+});
+const periodEntry = periodV2.extend({
+  units: count,
+  completedUnits: z.int().nonnegative(),
 });
 const archive = z.discriminatedUnion("kind", [taskEntry, periodEntry]);
 export const schema = z
@@ -110,20 +126,25 @@ export const schema = z
       ) &&
       s.goals.every(
         (g) =>
-          !g.nextSchedule ||
-          (g.status !== "Offen" && g.frequency !== g.nextSchedule.frequency),
+          validProgress(g.status, g.completedUnits, unitTarget(g)) &&
+          (!g.nextSchedule ||
+            (g.status !== "Offen" && g.frequency !== g.nextSchedule.frequency)),
       ) &&
       s.history.every((h) =>
         h.kind === "task"
           ? h.id === h.task.id &&
             (h.status === "Abgelaufen" || h.task.accepted !== null)
-          : h.id === periodId(h.goalId, h.periodStart) &&
+          : validProgress(h.status, h.completedUnits, h.units) &&
+            h.id === periodId(h.goalId, h.periodStart) &&
             !s.goals.some(
               (g) =>
                 g.id === h.goalId &&
                 (g.periodStart < h.periodStart ||
                   (g.periodStart === h.periodStart &&
-                    (g.status !== h.status || g.frequency !== h.frequency))),
+                    (g.status !== h.status ||
+                      g.frequency !== h.frequency ||
+                      unitTarget(g) !== h.units ||
+                      g.completedUnits !== h.completedUnits))),
             ),
       )
     );
@@ -181,6 +202,9 @@ export function newGoal(
     title: "",
     notes: "",
     standard: "",
+    defaultUnits: 1,
+    unitOverride: null,
+    completedUnits: 0,
     frequency,
     periodStart: periodStart(frequency, now),
     nextSchedule: null,

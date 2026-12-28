@@ -5,6 +5,7 @@ import {
   type Goal,
   type Entry,
   periodId,
+  unitTarget,
 } from "./model";
 import { effective, names, ordered, critical } from "./schedule";
 
@@ -72,6 +73,24 @@ export function updateSchedule(
   goal.nextSchedule = null;
 }
 
+export function setUnitDefault(goal: Goal, units: number) {
+  // A lower default must not discard progress or implicitly finish this period.
+  if (
+    goal.unitOverride === null &&
+    (goal.status !== "Offen" || units <= goal.completedUnits)
+  )
+    goal.unitOverride = goal.defaultUnits;
+  goal.defaultUnits = units;
+}
+
+export function recordUnit(s: State, g: Goal, now: number) {
+  if (g.status !== "Offen")
+    throw new RuleError("Dieser Zeitraum ist bereits beendet.");
+  if (g.completedUnits + 1 === unitTarget(g))
+    closePeriod(s, g, "Erledigt", now);
+  else g.completedUnits++;
+}
+
 export function closePeriod(
   s: State,
   g: Goal,
@@ -80,6 +99,13 @@ export function closePeriod(
 ) {
   if (g.status !== "Offen")
     throw new RuleError("Dieser Zeitraum ist bereits beendet.");
+  const units = unitTarget(g);
+  if (status === "Erledigt") {
+    if (g.completedUnits + 1 !== units)
+      throw new RuleError("Es fehlen noch Einheiten.");
+    g.completedUnits++;
+  }
+  g.unitOverride = units;
   g.status = status;
   s.history.push({
     kind: "period",
@@ -91,6 +117,8 @@ export function closePeriod(
     status,
     title: g.title,
     notes: g.periodNotes ?? g.notes,
+    units,
+    completedUnits: g.completedUnits,
     target: g.override ?? g.standard,
   });
 }
@@ -108,6 +136,8 @@ export function reconcile(s: State, now: number) {
       }
       next = nextReset(g.frequency, g.periodStart);
       g.status = "Offen";
+      g.completedUnits = 0;
+      g.unitOverride = null;
       g.override = null;
       g.periodNotes = null;
     }
