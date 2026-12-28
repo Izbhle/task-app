@@ -286,6 +286,7 @@ function GoalCard({
       },
       status === "Erledigt" && partial ? "Einheit abgeschlossen" : status,
       true,
+      g.id,
     );
   }
   return (
