@@ -105,3 +105,34 @@ test("persists language across offline cold starts and can switch back offline",
   await expect(cold.getByRole("heading", { name: "Aktuell" })).toBeVisible();
   await expect(cold).toHaveTitle("Aufgaben und Vorsätze");
 });
+
+test("English priority selection survives reload and switching back to German", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await button(page, "Einstellungen").click();
+  await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
+  await button(page, "Planned").click();
+  await button(page, "New task").click();
+  await page.getByLabel("Title", { exact: true }).fill("Reading");
+  await button(page, "More options").click();
+  const priority = page.getByRole("combobox", { name: "Priority" });
+  await priority.click();
+  await page.getByRole("option", { name: "High" }).click();
+  await expect(priority).toHaveText("High");
+  await button(page, "Plan").click();
+  await expect(page.getByText("Reading", { exact: true })).toBeVisible();
+  await page.reload();
+  await button(page, "Planned").click();
+  await page.getByText("Reading", { exact: true }).click();
+  await button(page, "Edit").click();
+  await expect(priority).toHaveText("High");
+  await button(page, "Cancel").click();
+  await button(page, "Settings").click();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("de");
+  await button(page, "Vorgeplant").click();
+  await page.getByText("Reading", { exact: true }).click();
+  await expect(
+    page.getByRole("region").getByText("Hoch", { exact: true }),
+  ).toBeVisible();
+});

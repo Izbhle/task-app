@@ -12,6 +12,8 @@ On feature/i18n from main at 058b8eb, add an offline German and English interfac
 
 ## Verification
 
+Review found that English High and Low submitted translated labels. The editor now stores the canonical priority. A browser regression selects High, reloads the task, verifies the editor and switches back to German.
+
 Catalog parity and calendar display coverage live under `src/i18n` and `src/ui`. New Chromium and WebKit scenarios cover the English UI, preserved content, switching and an offline cold start. GitHub Actions runs `npm run check` and `npm run e2e` on the pull request. This change has no device run or publication.
 
 ## Next session

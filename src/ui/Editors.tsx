@@ -149,7 +149,7 @@ export function TaskEditor({
             }
           >
             {priorities.map((p) => (
-              <MenuItem key={text.priorities[p]} value={text.priorities[p]}>
+              <MenuItem key={p} value={p}>
                 {text.priorities[p]}
               </MenuItem>
             ))}
