@@ -4,7 +4,7 @@ Accepted · 2026-12-29
 
 ## Context
 
-The iPhone system date picker's reset restores the value that was present when the calendar opened. That leaves an existing task date set. The separate editor buttons introduced earlier could clear a date but did not change the behavior inside the calendar.
+The iPhone system date picker's reset restores the value that was present when the calendar opened. That leaves an existing task date set. The separate editor buttons introduced earlier clear a date outside the picker.
 
 ## Decision
 

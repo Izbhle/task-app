@@ -122,4 +122,24 @@ test("navigates and resets the English calendar with the keyboard at 320px", asy
   await start.press("Enter");
   await calendar.getByRole("button", { name: "Reset" }).press("Enter");
   await expect(start).toHaveAccessibleDescription("No date");
+
+  await start.press("Enter");
+  const year = calendar.getByRole("textbox", { name: "Year" });
+  await year.fill("2028");
+  await calendar
+    .getByRole("button", { name: "Sunday, 30 January 2028" })
+    .click();
+  await expect(start).toHaveAccessibleDescription("30 Jan 2028");
+
+  await start.press("Enter");
+  await year.fill("9999");
+  const month = calendar.getByRole("combobox", { name: "Month" });
+  await expect(month.locator('option[value="11"]')).toBeDisabled();
+  await month.selectOption("10");
+  await expect(
+    calendar.getByRole("grid", { name: "November 9999" }),
+  ).toBeVisible();
+  await expect(
+    calendar.getByRole("button", { name: "Next month" }),
+  ).toBeDisabled();
 });

@@ -13,7 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { day } from "../domain/calendar";
+import { day, firstDate, lastDate } from "../domain/calendar";
 import { useLocale } from "../i18n/LanguageProvider";
 
 type Props = {
@@ -37,9 +37,19 @@ function mondayIndex(date: Date) {
   return (date.getUTCDay() + 6) % 7;
 }
 
-const firstYear = 1970;
-const lastYear = 9999;
+const firstDay = civilDate(firstDate);
+const lastDay = civilDate(lastDate);
+const firstYear = firstDay.getUTCFullYear();
+const lastYear = lastDay.getUTCFullYear();
+const lastMonth = lastDay.getUTCMonth();
 const months = Array.from({ length: 12 }, (_, i) => i);
+const weekdays = [1, 2, 3, 4, 5, 6, 0] as const;
+
+function withinRange(date: Date) {
+  if (date < firstDay) return firstDay;
+  if (date > lastDay) return lastDay;
+  return date;
+}
 
 function Calendar({
   label,
@@ -56,8 +66,11 @@ function Calendar({
 }) {
   const { text, format } = useLocale();
   const titleId = useId();
+  const grid = useRef<HTMLDivElement>(null);
   const focusDay = useRef(true);
-  const [cursor, setCursor] = useState(() => civilDate(value || today));
+  const [cursor, setCursor] = useState(() =>
+    withinRange(civilDate(value || today)),
+  );
   const year = cursor.getUTCFullYear();
   const month = cursor.getUTCMonth();
   const active = cursor.getUTCDate();
@@ -80,24 +93,27 @@ function Calendar({
   const rows = Math.ceil((first + last) / 7);
 
   function move(next: Date, focus = false) {
-    const nextYear = next.getUTCFullYear();
-    if (nextYear < firstYear || nextYear > lastYear) return;
+    const date = withinRange(next);
     focusDay.current = focus;
-    setCursor(next);
-    setYearText(String(nextYear));
+    setCursor(date);
+    setYearText(String(date.getUTCFullYear()));
   }
 
-  function applyYear(focus = false) {
-    const nextYear = Number(yearText);
+  function typeYear(input: string) {
+    const nextYear = Number(input);
     if (
-      Number.isInteger(nextYear) &&
+      /^\d{4}$/.test(input) &&
       nextYear >= firstYear &&
       nextYear <= lastYear
     ) {
-      move(monthDay(nextYear, month, active), focus);
+      move(monthDay(nextYear, month, active));
     } else {
-      setYearText(String(year));
+      setYearText(input);
     }
+  }
+
+  function focusActiveDay() {
+    grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   }
 
   function navigate(event: KeyboardEvent) {
@@ -152,7 +168,11 @@ function Calendar({
             sx={{ minWidth: 0 }}
           >
             {months.map((i) => (
-              <option key={i} value={i}>
+              <option
+                key={i}
+                value={i}
+                disabled={year === lastYear && i > lastMonth}
+              >
                 {monthFormat.format(monthDay(year, i, 1))}
               </option>
             ))}
@@ -161,12 +181,12 @@ function Calendar({
             size="small"
             label={text.year}
             value={yearText}
-            onChange={(event) => setYearText(event.target.value)}
-            onBlur={() => applyYear()}
+            onChange={(event) => typeYear(event.target.value)}
+            onBlur={() => setYearText(String(year))}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                applyYear(true);
+                focusActiveDay();
               }
             }}
             slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 4 } }}
@@ -174,32 +194,33 @@ function Calendar({
           />
           <IconButton
             aria-label={text.nextMonth}
-            disabled={year === lastYear && month === 11}
+            disabled={year === lastYear && month === lastMonth}
             onClick={() => move(monthDay(year, month + 1, active))}
           >
             <ChevronRight size={20} />
           </IconButton>
         </Stack>
         <Box
-          ref={(grid: HTMLDivElement | null) => {
-            if (grid && focusDay.current) {
+          ref={(element: HTMLDivElement | null) => {
+            grid.current = element;
+            if (element && focusDay.current) {
               focusDay.current = false;
-              grid.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+              focusActiveDay();
             }
           }}
           role="grid"
           aria-label={gridFormat.format(cursor)}
         >
           <div className="calendar-row" role="row">
-            {text.weekdayShort.map((_, i) => (
+            {weekdays.map((weekday) => (
               <Typography
-                key={i}
+                key={weekday}
                 variant="body2"
                 color="text.secondary"
                 textAlign="center"
                 role="columnheader"
               >
-                {text.weekdayShort[(i + 1) % 7]}
+                {text.weekdayShort[weekday]}
               </Typography>
             ))}
           </div>
