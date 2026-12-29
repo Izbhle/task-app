@@ -27,6 +27,8 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 
 The language scenarios in `tests/language.spec.ts` exercise T01, T12, T18 and T19 in the production preview. They cover switching between German and English, English board and dialog labels, English date and archive labels, preserved user content, and restarting and switching offline. The installed iPhone checks above remain open.
 
-The date regression scenarios in `tests/date-reset.spec.ts` cover clearing optional start and deadline dates, keeping those changes after reload and resetting the deadline time and important flag (T05–T06, T19). The scenarios exercise the editor buttons and empty date-input values in desktop browser automation. The native picker and editor buttons still need an installed iPhone run.
+The date regression scenarios in `tests/date-reset.spec.ts` exercise in-calendar reset on a saved task, persistent date removal and clearing the deadline time and important flag (T05–T06, T19). They also cover English keyboard navigation and focus return at 320px. VoiceOver and touch still need an installed iPhone run.
+
+The offline language scenario also checks the running app version in both languages after a cold start (T18). Its expected value comes from the same verified release tag as the build when the release workflow runs.
 
 The offline completion scenario in `tests/app.spec.ts` checks the open square and checked square on task cards and the checked square on the archive tab (T10, T19).

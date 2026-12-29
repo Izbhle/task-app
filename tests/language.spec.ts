@@ -97,9 +97,19 @@ test("persists language across offline cold starts and can switch back offline",
   await expect(cold).toHaveTitle("Tasks and Goals");
 
   await button(cold, "Settings").click();
+  await expect(
+    cold.getByText(
+      `App version ${process.env.VITE_APP_VERSION || "Development build"}`,
+    ),
+  ).toBeVisible();
   await cold.getByRole("combobox", { name: "Language" }).selectOption("de");
   await expect(
     cold.getByRole("heading", { name: "Einstellungen" }),
+  ).toBeVisible();
+  await expect(
+    cold.getByText(
+      `App-Version ${process.env.VITE_APP_VERSION || "Entwicklungsbuild"}`,
+    ),
   ).toBeVisible();
   await cold.reload();
   await expect(cold.getByRole("heading", { name: "Aktuell" })).toBeVisible();

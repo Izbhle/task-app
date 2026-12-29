@@ -1,10 +1,16 @@
 import { z } from "zod";
-import { frequencies, periodStart, type Frequency } from "./calendar";
+import {
+  firstDate,
+  frequencies,
+  lastDate,
+  periodStart,
+  type Frequency,
+} from "./calendar";
 
 const name = z.string().trim().min(1);
 const id = z.uuid();
 const stamp = z.int().min(0).max(253402300799999);
-const date = z.iso.date().refine((d) => d >= "1970-01-01" && d < "9999-12-01");
+const date = z.iso.date().refine((d) => d >= firstDate && d <= lastDate);
 const refs = z.array(id).refine((a) => a.length === new Set(a).size);
 export const priorities = ["Hoch", "Normal", "Niedrig"] as const;
 const place = z.strictObject({ id, name });

@@ -1,4 +1,7 @@
 const pad = (n: number) => String(n).padStart(2, "0");
+export const firstDate = "1970-01-01";
+export const lastDate = "9999-11-30";
+
 export function day(ms: number) {
   const d = new Date(ms);
   return [

@@ -1,4 +1,5 @@
 import { UnitPicker } from "./GoalUnits";
+import { DateField } from "./DateField";
 import { useState } from "react";
 import {
   Alert,
@@ -64,13 +65,6 @@ export function Notes({
     />
   );
 }
-const clearDateButton = {
-  minHeight: 44,
-  '&[aria-disabled="true"]': {
-    color: "text.disabled",
-    pointerEvents: "none",
-  },
-};
 export function TaskEditor({
   data,
   now,
@@ -175,40 +169,18 @@ export function TaskEditor({
             value={t.profiles}
             change={(profiles) => set({ ...t, profiles })}
           />
-          <Stack gap={0.5} alignItems="start">
-            <TextField
-              fullWidth
-              label={text.availableFrom}
-              type="date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={t.from ?? ""}
-              onChange={(e) => set({ ...t, from: e.target.value || null })}
-            />
-            <Button
-              aria-disabled={!t.from}
-              onClick={t.from ? () => set({ ...t, from: null }) : undefined}
-              sx={clearDateButton}
-            >
-              {text.clearAvailableFrom}
-            </Button>
-          </Stack>
-          <Stack gap={0.5} alignItems="start">
-            <TextField
-              fullWidth
-              label={text.due}
-              type="date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={due}
-              onChange={(e) => setDue(e.target.value, at)}
-            />
-            <Button
-              aria-disabled={!due}
-              onClick={due ? () => setDue("", "") : undefined}
-              sx={clearDateButton}
-            >
-              {text.clearDue}
-            </Button>
-          </Stack>
+          <DateField
+            label={text.availableFrom}
+            value={t.from ?? ""}
+            now={now}
+            change={(from) => set({ ...t, from: from || null })}
+          />
+          <DateField
+            label={text.due}
+            value={due}
+            now={now}
+            change={(date) => setDue(date, at)}
+          />
           {due && (
             <>
               <TextField
