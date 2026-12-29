@@ -26,3 +26,5 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 | T20 | Bestanden     | HTML-like text rendered literally and persisted. Offline flow checks request origin, path and absence of test payload.                                                               |
 
 The language scenarios in `tests/language.spec.ts` exercise T01, T12, T18 and T19 in the production preview. They cover switching between German and English, English board and dialog labels, English date and archive labels, preserved user content, and restarting and switching offline. The installed iPhone checks above remain open.
+
+The offline completion scenario in `tests/app.spec.ts` checks the open square and checked square on task cards and the checked square on the archive tab (T10, T19).
