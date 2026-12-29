@@ -110,5 +110,43 @@ test("handles cleared native date inputs in the English editor", async ({
   await expect(time).toHaveCount(0);
   await expect(start).toHaveValue("2027-02-01");
   await start.fill("");
+  await expect(start).toBeFocused();
   await expect(clearStart).toBeDisabled();
+});
+
+test.describe("iPhone task fields", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+  });
+
+  test("ends editing on an empty native picker input", async ({ page }) => {
+    await button(page, "Vorgeplant").click();
+    await button(page, "Neue Aufgabe").click();
+    await button(page, "Weitere Optionen").click();
+    const start = page.getByLabel("Verfügbar ab", { exact: true });
+    const deadline = page.getByLabel("Frist", { exact: true });
+    const time = page.getByLabel("Uhrzeit", { exact: true });
+
+    for (const [field, value] of [
+      [start, "2027-02-01"],
+      [deadline, "2027-02-05"],
+      [time, "16:30"],
+    ] as const) {
+      await field.fill(value);
+      await expect(field).toBeFocused();
+    }
+
+    // Match WebKit's value update and event sequence for the native Reset.
+    for (const field of [time, start, deadline]) {
+      await field.focus();
+      await field.evaluate((input: HTMLInputElement) => {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await expect(field).toHaveValue("");
+      await expect(field).not.toBeFocused();
+    }
+  });
 });
