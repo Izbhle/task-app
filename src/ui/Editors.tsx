@@ -64,6 +64,13 @@ export function Notes({
     />
   );
 }
+const clearDateButton = {
+  minHeight: 44,
+  '&[aria-disabled="true"]': {
+    color: "text.disabled",
+    pointerEvents: "none",
+  },
+};
 export function TaskEditor({
   data,
   now,
@@ -178,9 +185,9 @@ export function TaskEditor({
               onChange={(e) => set({ ...t, from: e.target.value || null })}
             />
             <Button
-              disabled={!t.from}
-              onClick={() => set({ ...t, from: null })}
-              sx={{ minHeight: 44 }}
+              aria-disabled={!t.from}
+              onClick={t.from ? () => set({ ...t, from: null }) : undefined}
+              sx={clearDateButton}
             >
               {text.clearAvailableFrom}
             </Button>
@@ -195,9 +202,9 @@ export function TaskEditor({
               onChange={(e) => setDue(e.target.value, at)}
             />
             <Button
-              disabled={!due}
-              onClick={() => setDue("", "")}
-              sx={{ minHeight: 44 }}
+              aria-disabled={!due}
+              onClick={due ? () => setDue("", "") : undefined}
+              sx={clearDateButton}
             >
               {text.clearDue}
             </Button>

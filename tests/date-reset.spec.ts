@@ -39,7 +39,8 @@ test("clears saved start and deadline dates using the editor buttons", async ({
   await clearStart.click();
   await expect(start).toHaveValue("");
   await expect(deadline).toHaveValue("2027-02-05");
-  await clearDeadline.click();
+  await clearDeadline.press("Enter");
+  await expect(clearDeadline).toBeFocused();
   await expect(deadline).toHaveValue("");
   await expect(time).toHaveCount(0);
   await expect(important).toHaveCount(0);
