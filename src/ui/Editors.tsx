@@ -1,6 +1,5 @@
 import { UnitPicker } from "./GoalUnits";
-import { DateField } from "./DateField";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -65,6 +64,65 @@ export function Notes({
     />
   );
 }
+function OptionalField({
+  label,
+  clearLabel,
+  type,
+  value,
+  change,
+  hint,
+}: {
+  label: string;
+  clearLabel: string;
+  type: "date" | "time";
+  value: string;
+  change: (value: string) => void;
+  hint?: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  // Keep the native reset baseline empty, even when opening a saved task.
+  // A controlled React value also writes the input's defaultValue.
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (!input) return;
+    if (input.value !== value) input.value = value;
+  }, [value]);
+
+  function sync() {
+    const input = ref.current;
+    if (input && input.value !== value) change(input.value);
+  }
+
+  return (
+    <Stack gap={0.5} alignItems="start">
+      <TextField
+        fullWidth
+        label={label}
+        type={type}
+        helperText={hint}
+        inputRef={ref}
+        slotProps={{ inputLabel: { shrink: true } }}
+        onInput={sync}
+        onChange={sync}
+        onBlur={sync}
+      />
+      <Button
+        aria-disabled={!value}
+        onClick={value ? () => change("") : undefined}
+        sx={{
+          minHeight: 44,
+          '&[aria-disabled="true"]': {
+            color: "text.disabled",
+            pointerEvents: "none",
+          },
+        }}
+      >
+        {clearLabel}
+      </Button>
+    </Stack>
+  );
+}
+
 export function TaskEditor({
   data,
   now,
@@ -169,27 +227,29 @@ export function TaskEditor({
             value={t.profiles}
             change={(profiles) => set({ ...t, profiles })}
           />
-          <DateField
+          <OptionalField
             label={text.availableFrom}
+            clearLabel={text.clearAvailableFrom}
+            type="date"
             value={t.from ?? ""}
-            now={now}
             change={(from) => set({ ...t, from: from || null })}
           />
-          <DateField
+          <OptionalField
             label={text.due}
+            clearLabel={text.clearDue}
+            type="date"
             value={due}
-            now={now}
             change={(date) => setDue(date, at)}
           />
           {due && (
             <>
-              <TextField
+              <OptionalField
                 label={text.clockTime}
+                clearLabel={text.clearTime}
                 type="time"
-                helperText={text.endOfDayHint}
-                slotProps={{ inputLabel: { shrink: true } }}
+                hint={text.endOfDayHint}
                 value={at}
-                onChange={(e) => setDue(due, e.target.value)}
+                change={(clock) => setDue(due, clock)}
               />
               <FormControlLabel
                 label={text.importantHint}
