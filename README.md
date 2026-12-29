@@ -6,6 +6,10 @@ An iPhone-first planner that works offline after the first successful load. No a
 
 The planner starts in German. Choose **Einstellungen → Sprache → English** to switch, or **Settings → Language → Deutsch** to switch back. Both languages work offline. The choice is saved on this browser or installation. Tasks, goals, notes and your other planner data keep their original wording.
 
+## Optional task dates
+
+Open **Verfügbar ab** or **Frist** in the task editor and choose a day. To remove an existing date, open its calendar, choose **Zurücksetzen** and save the task. Resetting the deadline also clears its time and important flag.
+
 ## Recurring goals
 
 Choose **Vorsätze → Neuer Vorsatz → Wiederholung** or edit an existing goal. **Täglich** resets at local midnight, **Wöchentlich** on Monday and **Monatlich** on the first of each month. Each goal resets independently. Use **Aktuell** to change the current target or notes, finish the goal or skip this period. Under **Einstellungen** you can enable reminders for each frequency.
