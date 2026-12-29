@@ -27,7 +27,7 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 
 The language scenarios in `tests/language.spec.ts` exercise T01, T12, T18 and T19 in the production preview. They cover switching between German and English, English board and dialog labels, English date and archive labels, preserved user content, and restarting and switching offline. The installed iPhone checks above remain open.
 
-The native task picker scenarios in `tests/date-reset.spec.ts` cover saved start, deadline and time removal, empty native inputs, silent clearing followed by blur, and preservation of the date and importance after removing only the time (T05–T06, T19). Test the OS Reset button and VoiceOver on an installed iPhone.
+The native task picker scenarios in `tests/date-reset.spec.ts` cover saved start, deadline and time removal, empty native inputs, silent clearing followed by blur, and preservation of the date and importance after removing only the time (T05–T06, T19). They also simulate iPhone Reset events to check that the focused field ends editing. Verify that the OS picker itself closes and check VoiceOver on an installed iPhone.
 
 The offline language scenario also checks the running app version in both languages after a cold start (T18). Its expected value comes from the same verified release tag as the build when the release workflow runs.
 

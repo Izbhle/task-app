@@ -102,7 +102,21 @@ function OptionalField({
         helperText={hint}
         inputRef={ref}
         slotProps={{ inputLabel: { shrink: true } }}
-        onInput={sync}
+        onInput={() => {
+          const input = ref.current;
+          sync();
+          // iPhone Reset emits an empty input event without ending editing.
+          if (
+            input &&
+            value &&
+            input.value === "" &&
+            !input.validity.badInput &&
+            input.ownerDocument.activeElement === input &&
+            /iPhone/.test(navigator.userAgent)
+          ) {
+            input.blur();
+          }
+        }}
         onChange={sync}
         onBlur={sync}
       />
