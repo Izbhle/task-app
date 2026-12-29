@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LanguageProvider";
 import { type ReactNode } from "react";
 import {
   DndContext,
@@ -5,6 +6,7 @@ import {
   useSensor,
   useSensors,
   closestCenter,
+  type UniqueIdentifier,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -17,6 +19,7 @@ import { Button, IconButton, Stack } from "@mui/material";
 
 type Item = { id: string; title: string };
 function SortRow({ item, children }: { item: Item; children: ReactNode }) {
+  const { text } = useLocale();
   const {
     attributes,
     listeners,
@@ -41,10 +44,10 @@ function SortRow({ item, children }: { item: Item; children: ReactNode }) {
           {...attributes}
           {...listeners}
           ref={setActivatorNodeRef}
-          aria-label={item.title + " verschieben"}
+          aria-label={text.moveNamed(item.title)}
           tabIndex={-1}
           aria-describedby={undefined}
-          aria-roledescription="Ziehgriff"
+          aria-roledescription={text.dragHandle}
           sx={{ cursor: "grab" }}
         >
           <GripVertical size={18} />
@@ -63,12 +66,41 @@ export function SortList<T extends Item>({
   move: (from: string, to: string) => void;
   render: (item: T, actions: ReactNode) => ReactNode;
 }) {
+  const { text } = useLocale();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
+  function title(id: UniqueIdentifier) {
+    return items.find((item) => item.id === id)?.title;
+  }
   return (
     <DndContext
       sensors={sensors}
+      accessibility={{
+        screenReaderInstructions: { draggable: text.dragInstructions },
+        announcements: {
+          onDragStart({ active }) {
+            const name = title(active.id);
+            return name && text.dragStart(name);
+          },
+          onDragOver({ over }) {
+            const name = over && title(over.id);
+            return name ? text.dragOver(name) : text.dragOutside;
+          },
+          onDragEnd({ active, over }) {
+            const name = title(active.id);
+            const target = over && title(over.id);
+            if (name)
+              return target
+                ? text.dragEnd(name, target)
+                : text.dragCancel(name);
+          },
+          onDragCancel({ active }) {
+            const name = title(active.id);
+            return name && text.dragCancel(name);
+          },
+        },
+      }}
       collisionDetection={closestCenter}
       onDragEnd={({ active, over }) => {
         if (over && active.id !== over.id)
@@ -91,7 +123,7 @@ export function SortList<T extends Item>({
                   disabled={!i}
                   onClick={() => move(item.id, items[i - 1].id)}
                 >
-                  Nach oben
+                  {text.moveUp}
                 </Button>
                 <Button
                   size="small"
@@ -99,7 +131,7 @@ export function SortList<T extends Item>({
                   disabled={i === items.length - 1}
                   onClick={() => move(item.id, items[i + 1].id)}
                 >
-                  Nach unten
+                  {text.moveDown}
                 </Button>
               </Stack>,
             )}

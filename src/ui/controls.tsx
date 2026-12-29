@@ -19,17 +19,27 @@ import {
   Typography,
 } from "@mui/material";
 import { ChevronDown, Trash2 } from "lucide-react";
+import { useLocale } from "../i18n/LanguageProvider";
 import type { Place } from "../domain/model";
 
 type PickerProps = {
   label: string;
+  emptyLabel: string;
   options: Place[];
   value: string[];
   change: (ids: string[]) => void;
   focus?: boolean;
 };
-export function Picker({ label, options, value, change, focus }: PickerProps) {
+export function Picker({
+  label,
+  emptyLabel,
+  options,
+  value,
+  change,
+  focus,
+}: PickerProps) {
   const id = useId();
+  const { text } = useLocale();
   return (
     <FormControl fullWidth>
       <InputLabel shrink id={id}>
@@ -64,15 +74,11 @@ export function Picker({ label, options, value, change, focus }: PickerProps) {
                 ))}
             </Stack>
           ) : (
-            <Typography color="text.secondary">
-              {label === "Orte" ? "Keine Orte ausgewählt" : "Jederzeit"}
-            </Typography>
+            <Typography color="text.secondary">{emptyLabel}</Typography>
           )
         }
       >
-        {!options.length && (
-          <MenuItem disabled>In Einstellungen hinzufügen</MenuItem>
-        )}
+        {!options.length && <MenuItem disabled>{text.addInSettings}</MenuItem>}
         {options.map((p) => (
           <MenuItem key={p.id} value={p.id} sx={{ whiteSpace: "normal" }}>
             <Checkbox
@@ -176,6 +182,7 @@ export function Modal({
   actions: ReactNode;
 }) {
   const id = useId();
+  const { text } = useLocale();
   return (
     <Dialog open onClose={close} aria-labelledby={id}>
       <DialogTitle id={id}>{title}</DialogTitle>
@@ -185,7 +192,7 @@ export function Modal({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={close}>Abbrechen</Button>
+        <Button onClick={close}>{text.cancel}</Button>
         {actions}
       </DialogActions>
     </Dialog>
@@ -201,6 +208,7 @@ export function Remove({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { text } = useLocale();
   return (
     <>
       <Button
@@ -208,11 +216,11 @@ export function Remove({
         color="inherit"
         onClick={() => setOpen(true)}
       >
-        Löschen
+        {text.delete}
       </Button>
       {open && (
         <Modal
-          title="Eintrag löschen?"
+          title={text.deleteEntryQuestion}
           close={() => setOpen(false)}
           actions={
             <Button
@@ -221,11 +229,11 @@ export function Remove({
                 if (await remove()) setOpen(false);
               }}
             >
-              Löschen
+              {text.delete}
             </Button>
           }
         >
-          <Typography>„{name}“ wirklich löschen?</Typography>
+          <Typography>{text.deleteNamed(name)}</Typography>
           {children}
         </Modal>
       )}

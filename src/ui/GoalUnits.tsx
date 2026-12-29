@@ -1,3 +1,4 @@
+import { useLocale } from "../i18n/LanguageProvider";
 import { useId } from "react";
 import { Box, IconButton, Stack, Typography } from "@mui/material";
 import { Minus, Plus, ChevronDown } from "lucide-react";
@@ -20,6 +21,7 @@ export function UnitPicker({
   onChange,
 }: PickerProps) {
   const id = useId();
+  const { text } = useLocale();
   return (
     <Stack gap={0.75}>
       <Typography
@@ -48,7 +50,7 @@ export function UnitPicker({
       >
         <IconButton
           color="inherit"
-          aria-label="Eine Einheit weniger"
+          aria-label={text.oneUnitLess}
           disabled={value <= minimum}
           onClick={() => onChange(value - 1)}
         >
@@ -105,7 +107,7 @@ export function UnitPicker({
         </Box>
         <IconButton
           color="inherit"
-          aria-label="Eine Einheit mehr"
+          aria-label={text.oneUnitMore}
           disabled={value >= maximum}
           onClick={() => onChange(value + 1)}
         >
@@ -120,6 +122,7 @@ export function UnitPicker({
 }
 
 export function UnitProgress({ done, total }: { done: number; total: number }) {
+  const { text } = useLocale();
   if (total <= 1) return null;
   return (
     <Box
@@ -163,7 +166,7 @@ export function UnitProgress({ done, total }: { done: number; total: number }) {
         fontWeight={650}
         aria-live="polite"
       >
-        {done} von {total} Einheiten
+        {text.progress(done, total)}
       </Typography>
     </Box>
   );

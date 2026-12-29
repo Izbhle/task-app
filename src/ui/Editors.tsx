@@ -16,7 +16,7 @@ import {
 } from "@mui/material";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Modal, Picker } from "./controls";
-import { periodText } from "./periods";
+import { useLocale } from "../i18n/LanguageProvider";
 import {
   frequencies,
   nextReset,
@@ -24,7 +24,6 @@ import {
   local,
   minutes,
   time,
-  dateLabel,
 } from "../domain/calendar";
 import {
   newGoal,
@@ -54,9 +53,10 @@ export function Notes({
   value: string;
   set: (v: string) => void;
 }) {
+  const { text } = useLocale();
   return (
     <TextField
-      label="Anmerkungen"
+      label={text.notes}
       value={value}
       onChange={(e) => set(e.target.value)}
       multiline
@@ -72,6 +72,7 @@ export function TaskEditor({
   task,
   accepted,
 }: Props & { task?: Ticket; accepted: () => void }) {
+  const { text, dateLabel, timeLabel } = useLocale();
   const [t, set] = useState(() => task ?? newTicket(crypto.randomUUID(), now));
   const [more, setMore] = useState(!!task);
   const save = useFormSave(currentSave);
@@ -97,11 +98,7 @@ export function TaskEditor({
           if (task) requireItem(s.tasks, task.id);
           saveTicket(s, t, n, direct);
         },
-        direct
-          ? "Aufgabe übernommen"
-          : task
-            ? "Gespeichert"
-            : "Aufgabe eingeplant",
+        direct ? "taskAccepted" : task ? "saved" : "taskPlanned",
       )
     ) {
       close();
@@ -110,22 +107,20 @@ export function TaskEditor({
   }
   return (
     <Modal
-      title={task ? "Aufgabe bearbeiten" : "Neue Aufgabe"}
+      title={task ? text.editTask : text.newTask}
       close={close}
       actions={
         <Button variant="contained" onClick={() => submit()}>
-          {task ? "Speichern" : "Einplanen"}
+          {task ? text.save : text.plan}
         </Button>
       }
     >
       <TextField
         autoFocus
-        label="Titel"
+        label={text.title}
         value={t.title}
         error={invalid && !t.title.trim()}
-        helperText={
-          invalid && !t.title.trim() ? "Bitte einen Titel eingeben." : undefined
-        }
+        helperText={invalid && !t.title.trim() ? text.titleRequired : undefined}
         onChange={(e) => set({ ...t, title: e.target.value })}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) void submit();
@@ -137,13 +132,13 @@ export function TaskEditor({
         onClick={() => setMore(!more)}
         endIcon={more ? <ChevronUp /> : <ChevronDown />}
       >
-        Weitere Optionen
+        {text.moreOptions}
       </Button>
       <Collapse in={more} unmountOnExit>
         <Stack gap={2} pt={1}>
           <TextField
             select
-            label="Priorität"
+            label={text.priority}
             value={t.priority}
             onChange={(e) =>
               set({
@@ -155,31 +150,33 @@ export function TaskEditor({
           >
             {priorities.map((p) => (
               <MenuItem key={p} value={p}>
-                {p}
+                {text.priorities[p]}
               </MenuItem>
             ))}
           </TextField>
           <Picker
-            label="Orte"
+            label={text.places}
+            emptyLabel={text.noPlacesSelected}
             options={data.places}
             value={t.places}
             change={(places) => set({ ...t, places })}
           />
           <Picker
-            label="Zeitprofile"
+            label={text.profiles}
+            emptyLabel={text.anytime}
             options={data.profiles}
             value={t.profiles}
             change={(profiles) => set({ ...t, profiles })}
           />
           <TextField
-            label="Verfügbar ab"
+            label={text.availableFrom}
             type="date"
             slotProps={{ inputLabel: { shrink: true } }}
             value={t.from ?? ""}
             onChange={(e) => set({ ...t, from: e.target.value || null })}
           />
           <TextField
-            label="Frist"
+            label={text.due}
             type="date"
             slotProps={{ inputLabel: { shrink: true } }}
             value={due}
@@ -188,15 +185,15 @@ export function TaskEditor({
           {due && (
             <>
               <TextField
-                label="Uhrzeit"
+                label={text.clockTime}
                 type="time"
-                helperText="Ohne Uhrzeit gilt das Tagesende."
+                helperText={text.endOfDayHint}
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={at}
                 onChange={(e) => setDue(due, e.target.value)}
               />
               <FormControlLabel
-                label="Wichtig · Vorrang ab 48 Stunden vorher"
+                label={text.importantHint}
                 control={
                   <Switch
                     checked={t.important}
@@ -205,14 +202,11 @@ export function TaskEditor({
                 }
               />
               {end <= now ? (
-                <Alert severity="warning">
-                  Keine Gelegenheit vor der Frist. Bitte Datum oder Zeitprofil
-                  ändern.
-                </Alert>
+                <Alert severity="warning">{text.noChanceBeforeDue}</Alert>
               ) : (
                 end < deadline(t) && (
                   <Typography>
-                    Letzte Gelegenheit: {dateLabel(end)} · {time(end)} Uhr
+                    {text.lastChanceAt(dateLabel(end), timeLabel(end))}
                   </Typography>
                 )
               )}
@@ -222,7 +216,7 @@ export function TaskEditor({
       </Collapse>
       {!task && (
         <Button onClick={() => submit(true)} sx={{ bgcolor: "var(--tone)" }}>
-          Direkt übernehmen
+          {text.acceptDirectly}
         </Button>
       )}
     </Modal>
@@ -236,6 +230,7 @@ export function GoalEditor({
   goal,
   currentPeriod,
 }: Props & { goal?: Goal; currentPeriod: boolean }) {
+  const { text, dateLabel } = useLocale();
   const [g, set] = useState(() => goal ?? newGoal(crypto.randomUUID(), now));
   const compact = useMediaQuery("(max-width: 20.99em)");
   const [frequency, choose] = useState(
@@ -253,29 +248,24 @@ export function GoalEditor({
     units <= g.completedUnits;
   const unitField = (
     <UnitPicker
-      label={
-        currentPeriod
-          ? "Einheiten für diesen Zeitraum"
-          : "Einheiten als Standard"
-      }
+      label={currentPeriod ? text.periodUnits : text.defaultUnits}
       value={units}
       onChange={setUnitInput}
       minimum={minimum}
       maximum={unitLimit}
       hint={
         currentPeriod
-          ? g.completedUnits + " abgeschlossen · Standard: " + g.defaultUnits
+          ? text.unitSummary(g.completedUnits, g.defaultUnits)
           : futureOnly
-            ? "Gilt ab der nächsten Wiederholung."
-            : "Pro Wiederholung"
+            ? text.unitsNextRepeat
+            : text.unitsPerRepeat
       }
     />
   );
   const changing = !!goal && frequency !== g.frequency;
   const deferred = changing && goal.status !== "Offen";
   const standard = deferred ? nextTarget : g.standard;
-  const targetLabel =
-    periodText[currentPeriod ? g.frequency : frequency].target;
+  const period = text.periods[currentPeriod ? g.frequency : frequency];
   const save = useFormSave(currentSave);
   const [invalid, setInvalid] = useState(false);
   async function submit() {
@@ -298,41 +288,33 @@ export function GoalEditor({
           const old = requireItem(s.goals, g.id);
           if (currentPeriod) {
             if (old.periodStart !== g.periodStart || old.status !== "Offen")
-              throw new RuleError(
-                "Zeitraum bereits beendet. Bitte erneut öffnen.",
-              );
+              throw new RuleError("periodEndedReopen");
             old.override = g.override;
             if (unitInput !== null)
               old.unitOverride = units === old.defaultUnits ? null : units;
             old.periodNotes = g.periodNotes;
           } else {
             if (old.periodStart !== g.periodStart)
-              throw new RuleError(
-                "Der Zeitraum hat gewechselt. Bitte erneut öffnen.",
-              );
+              throw new RuleError("periodChangedReopen");
             updateSchedule(old, frequency, standard, n);
             setUnitDefault(old, units);
             old.title = g.title.trim();
             old.notes = g.notes;
           }
         }
-      }, "Vorsatz gespeichert")
+      }, "goalSaved")
     )
       close();
   }
   return (
     <Modal
       title={
-        currentPeriod
-          ? targetLabel + " ändern"
-          : goal
-            ? "Vorsatz bearbeiten"
-            : "Neuer Vorsatz"
+        currentPeriod ? period.editTarget : goal ? text.editGoal : text.newGoal
       }
       close={close}
       actions={
         <Button variant="contained" color="secondary" onClick={submit}>
-          Speichern
+          {text.save}
         </Button>
       }
     >
@@ -341,7 +323,7 @@ export function GoalEditor({
           <Typography>{g.title}</Typography>
           <TextField
             autoFocus
-            label={targetLabel}
+            label={period.target}
             value={g.override ?? g.standard}
             onChange={(e) => set({ ...g, override: e.target.value })}
           />
@@ -352,7 +334,7 @@ export function GoalEditor({
               if (g.defaultUnits >= minimum) setUnitInput(g.defaultUnits);
             }}
           >
-            Standard übernehmen
+            {text.useDefault}
           </Button>
           <Notes
             value={g.periodNotes ?? g.notes}
@@ -363,26 +345,24 @@ export function GoalEditor({
         <>
           <TextField
             autoFocus
-            label="Titel"
+            label={text.title}
             value={g.title}
             onChange={(e) => set({ ...g, title: e.target.value })}
             error={invalid && !g.title.trim()}
             helperText={
-              invalid && !g.title.trim()
-                ? "Bitte einen Titel eingeben."
-                : undefined
+              invalid && !g.title.trim() ? text.titleRequired : undefined
             }
           />
           <Stack gap={0.75}>
             <Typography variant="body2" fontWeight={650} color="text.secondary">
-              Wiederholung
+              {text.repeat}
             </Typography>
             <ToggleButtonGroup
               exclusive
               fullWidth
               color="secondary"
               orientation={compact ? "vertical" : "horizontal"}
-              aria-label="Wiederholung"
+              aria-label={text.repeat}
               value={frequency}
               onChange={(_, value) => {
                 if (value) choose(value);
@@ -401,31 +381,35 @@ export function GoalEditor({
             >
               {frequencies.map((f) => (
                 <ToggleButton key={f} value={f}>
-                  {periodText[f].label}
+                  {text.periods[f].label}
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
             <Typography variant="body2" color="text.secondary" role="status">
               {deferred
-                ? periodText[frequency].label +
-                  " ab " +
-                  dateLabel(nextReset(goal.frequency, goal.periodStart), true) +
-                  ". Der aktuelle Zeitraum bleibt abgeschlossen."
-                : (changing ? "Gilt ab sofort. " : "") +
-                  "Nächste Wiederholung am " +
-                  dateLabel(
-                    nextReset(
-                      frequency,
-                      !goal || (changing && day(now) > goal.periodStart)
-                        ? day(now)
-                        : goal.periodStart,
+                ? text.deferredRepeat(
+                    text.periods[frequency].label,
+                    dateLabel(
+                      nextReset(goal.frequency, goal.periodStart),
+                      true,
                     ),
-                    true,
+                  )
+                : (changing ? text.applyImmediately : "") +
+                  text.nextRepeatOn(
+                    dateLabel(
+                      nextReset(
+                        frequency,
+                        !goal || (changing && day(now) > goal.periodStart)
+                          ? day(now)
+                          : goal.periodStart,
+                      ),
+                      true,
+                    ),
                   )}
             </Typography>
           </Stack>
           <TextField
-            label={targetLabel + " als Standard"}
+            label={period.defaultTarget}
             value={standard}
             onChange={(e) =>
               deferred

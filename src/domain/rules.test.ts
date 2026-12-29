@@ -85,10 +85,13 @@ describe("planning", () => {
     s.tasks.push(task("B"));
     const result = draw(s, [], now);
     expect(result.id).toBe("B");
-    expect(result.warnings[0]).toContain("Werkstatt");
-    expect(draw(s, [], now).message).toContain("keine passende");
+    expect(result.warnings[0].reasons).toContainEqual({
+      kind: "place",
+      places: ["Werkstatt"],
+    });
+    expect(draw(s, [], now).outcome).toBe("noMatch");
     s.tasks = [{ ...t, accepted: now }];
-    expect(draw(s, [], now).message).toContain("mehr vorgeplant");
+    expect(draw(s, [], now).outcome).toBe("empty");
   });
   it("T08/T11 ranks critical by deadline and active regular by acceptance", () => {
     const s = empty(now);
@@ -153,7 +156,10 @@ describe("calendar", () => {
     expect(s.history).toHaveLength(3);
   });
   it("T14 preserves Monday and date-only expiry across DST and ISO years", () => {
-    expect(isoWeek(monday(local("2027-01-01")))).toBe("KW 53 · 2026");
+    expect(isoWeek(monday(local("2027-01-01")))).toEqual({
+      week: 53,
+      year: 2026,
+    });
     for (const [date, hours] of [
       ["2027-03-28", 23],
       ["2027-10-31", 25],

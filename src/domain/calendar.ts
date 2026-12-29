@@ -25,18 +25,11 @@ export function isoWeek(start: string) {
   const week =
     Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000)) +
     1;
-  return "KW " + week + " · " + year;
+  return { week, year };
 }
 export function time(ms: number) {
   const d = new Date(ms);
   return pad(d.getHours()) + ":" + pad(d.getMinutes());
-}
-export function dateLabel(ms: number, year = false) {
-  return new Date(ms).toLocaleDateString("de-DE", {
-    day: "numeric",
-    month: "short",
-    year: year ? "numeric" : undefined,
-  });
 }
 export function minuteLabel(m: number) {
   return pad(Math.floor(m / 60)) + ":" + pad(m % 60);

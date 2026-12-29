@@ -12,7 +12,8 @@ import {
 } from "@mui/material";
 import { Check, Plus, Settings as Gear, X } from "lucide-react";
 import { registerSW } from "virtual:pwa-register";
-import { periodText } from "./periods";
+import { useLocale } from "../i18n/LanguageProvider";
+import { messageText } from "../i18n/locale";
 import { frequencies, periodStart } from "../domain/calendar";
 import { type Goal, type Ticket } from "../domain/model";
 import { critical, draw, reasons } from "../domain/schedule";
@@ -34,6 +35,8 @@ function focusCard(id: string) {
   });
 }
 export function App() {
+  const locale = useLocale();
+  const { text, dateLabel, timeLabel, format } = locale;
   const {
     data,
     now,
@@ -61,10 +64,7 @@ export function App() {
       },
       onNeedRefresh: () => setUpdate(true),
       onOfflineReady: () => setOffline(true),
-      onRegisterError: () =>
-        setError(
-          "Offline-Installation fehlgeschlagen. Bitte online neu laden.",
-        ),
+      onRegisterError: () => setError("offlineError"),
     });
   }, [setError]);
   const count = data?.badge
@@ -87,19 +87,31 @@ export function App() {
         {error ? (
           <Alert
             severity="error"
-            action={<Button onClick={refresh}>Erneut versuchen</Button>}
+            action={<Button onClick={refresh}>{text.retry}</Button>}
           >
-            {error}
+            {text[error]}
           </Alert>
         ) : (
-          "Wird geladen …"
+          text.loading
         )}
       </Box>
     );
   const warnings = showWarnings
     ? data.tasks.flatMap((t) => {
         if (t.accepted !== null || !critical(t, data, now)) return [];
-        const why = reasons(t, data, now);
+        const why = reasons(t, data, now).map((reason) => {
+          switch (reason.kind) {
+            case "place":
+              return text.placeRequired(text.eitherPlace(reason.places));
+            case "noTime":
+              return text.noTimeWindow;
+            case "availableFrom":
+              return text.possibleFrom(
+                dateLabel(reason.at),
+                timeLabel(reason.at),
+              );
+          }
+        });
         return why.length ? [t.title + " – " + why.join(" · ")] : [];
       })
     : [];
@@ -113,7 +125,13 @@ export function App() {
     if (!ok || !result) return;
     edit(undefined);
     warn(!!result.warnings.length);
-    notify(result.message);
+    notify(
+      result.outcome === "accepted"
+        ? "taskAccepted"
+        : result.outcome === "noMatch"
+          ? "drawNoMatch"
+          : "drawEmpty",
+    );
     if (result.id) focusCard(result.id);
     else scroller.current?.scrollTo(0, 0);
   }
@@ -134,19 +152,19 @@ export function App() {
             mb={0.5}
           >
             {settings
-              ? "App anpassen"
-              : new Date(now).toLocaleDateString("de-DE", {
+              ? text.configureApp
+              : new Date(now).toLocaleDateString(format, {
                   weekday: "long",
                   day: "numeric",
                   month: "long",
                 })}
           </Typography>
           <Typography variant="h1">
-            {settings ? "Einstellungen" : board}
+            {settings ? text.settings : text.board[board]}
           </Typography>
         </Box>
         <IconButton
-          aria-label={settings ? "Zurück zum Board" : "Einstellungen"}
+          aria-label={settings ? text.backToBoard : text.settings}
           color="primary"
           sx={{ bgcolor: "background.paper", flexShrink: 0 }}
           onClick={() => {
@@ -164,8 +182,7 @@ export function App() {
       >
         {update && (
           <Alert sx={{ mb: 2 }} severity="info">
-            Update bereit. Speichere deine Eingaben und schließe alle
-            App-Fenster. Öffne die App danach erneut.
+            {text.updateReady}
           </Alert>
         )}
         {settings ? (
@@ -176,12 +193,12 @@ export function App() {
                 clear();
                 warn(false);
                 navigate("Aktuell");
-                notify("Sicherung wiederhergestellt");
+                notify("backupRestored");
               }}
             />
             {offline && (
               <Typography variant="body2" textAlign="center" mt={2}>
-                Offline verfügbar
+                {text.offlineReady}
               </Typography>
             )}
           </>
@@ -203,13 +220,14 @@ export function App() {
                     key={f}
                     severity="info"
                     sx={{ mb: 1 }}
+                    closeText={text.close}
                     onClose={() =>
                       save((s, n) => {
                         s.reminders[f].seen = periodStart(f, n);
                       })
                     }
                   >
-                    {periodText[f].prompt}
+                    {text.periods[f].prompt}
                   </Alert>
                 );
               })}
@@ -217,13 +235,14 @@ export function App() {
               data.backupHint &&
               now - (data.lastExport ?? data.started) >= 30 * 86400000 && (
                 <Alert severity="info" sx={{ mb: 1 }}>
-                  Zeit für eine Datensicherung in den Einstellungen.
+                  {text.backupReminder}
                 </Alert>
               )}
             {active && warnings.length > 0 && (
               <Alert
                 severity="error"
                 sx={{ mb: 1 }}
+                closeText={text.close}
                 onClose={() => warn(false)}
               >
                 {warnings.map((w, i) => (
@@ -251,14 +270,18 @@ export function App() {
             onClick={primary}
           >
             {active
-              ? "Nächste Aufgabe"
+              ? text.nextTask
               : board === "Vorgeplant"
-                ? "Neue Aufgabe"
-                : "Neuer Vorsatz"}
+                ? text.newTask
+                : text.newGoal}
           </Button>
         </footer>
       )}
-      <Box component="nav" bgcolor="background.paper" aria-label="Boards">
+      <Box
+        component="nav"
+        bgcolor="background.paper"
+        aria-label={text.boardsLabel}
+      >
         <BottomNavigation
           showLabels
           value={settings ? false : board}
@@ -273,7 +296,7 @@ export function App() {
                 value={label}
                 aria-current={!settings && board === label ? "page" : undefined}
                 icon={<Icon size={22} strokeWidth={1.85} />}
-                label={label}
+                label={text.board[label]}
               />
             );
           })}
@@ -281,28 +304,27 @@ export function App() {
       </Box>
       {editor?.type === "draw" && (
         <Modal
-          title="Wo bist du?"
+          title={text.drawWhere}
           close={props.close}
           actions={
             <Button variant="contained" onClick={takeNext}>
-              Aufgabe ziehen
+              {text.drawTask}
             </Button>
           }
         >
           <Typography color="text.secondary">
-            {data.places.length
-              ? "Mehrere Orte möglich"
-              : "Orte kannst du in den Einstellungen hinzufügen."}
+            {data.places.length ? text.drawMultiple : text.drawAddPlaces}
           </Typography>
           <Picker
             focus
-            label="Orte"
+            label={text.places}
+            emptyLabel={text.noPlacesSelected}
             options={data.places}
             value={places}
             change={setPlaces}
           />
           <Typography variant="body2" color="text.secondary">
-            Ohne Auswahl ziehst du nur ortsunabhängige Aufgaben.
+            {text.drawNoPlaces}
           </Typography>
         </Modal>
       )}
@@ -335,7 +357,9 @@ export function App() {
             if (reason !== "clickaway") dismiss();
           }}
           anchorOrigin={{ horizontal: "center", vertical: "top" }}
-          message={<span role="status">{notice.text}</span>}
+          message={
+            <span role="status">{messageText(notice.text, locale)}</span>
+          }
           action={
             <Stack direction="row">
               {notice.undo && (
@@ -345,12 +369,12 @@ export function App() {
                     if (notice.undo && (await save(notice.undo))) dismiss(true);
                   }}
                 >
-                  Rückgängig
+                  {text.undo}
                 </Button>
               )}
               <IconButton
                 color="inherit"
-                aria-label="Schließen"
+                aria-label={text.close}
                 onClick={() => dismiss()}
               >
                 <X size={18} />
@@ -361,11 +385,11 @@ export function App() {
       )}
       {error && (
         <Modal
-          title="Änderung nicht gespeichert"
-          close={() => setError("")}
+          title={text.changeNotSaved}
+          close={() => setError(null)}
           actions={null}
         >
-          <Alert severity="error">{error}</Alert>
+          <Alert severity="error">{text[error]}</Alert>
         </Modal>
       )}
     </div>

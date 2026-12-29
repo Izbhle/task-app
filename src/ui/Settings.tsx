@@ -13,10 +13,10 @@ import {
 } from "@mui/material";
 import { ChevronRight, Download, Upload } from "lucide-react";
 import { type State, type Profile, type Place } from "../domain/model";
-import { periodText } from "./periods";
+import { useLocale } from "../i18n/LanguageProvider";
+import { isLanguage, languages, type Locale } from "../i18n/locale";
 import {
   frequencies,
-  dateLabel,
   day,
   minuteLabel,
   minutes,
@@ -29,8 +29,7 @@ import { Modal, Remove } from "./controls";
 import { useFormSave, type Save } from "./useWorkspace";
 
 type Props = { data: State; now: number; save: Save; reset: () => void };
-const days = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-const order = [1, 2, 3, 4, 5, 6, 0];
+const order = [1, 2, 3, 4, 5, 6, 0] as const;
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Stack gap={1}>
@@ -48,19 +47,19 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     </Stack>
   );
 }
-function describe(p: Profile) {
+function describe(p: Profile, { text }: Locale) {
   const span =
     p.days.length === 7
-      ? "Täglich"
+      ? text.periods.daily.label
       : order
           .filter((i) => p.days.includes(i))
-          .map((i) => days[i])
+          .map((i) => text.weekdayShort[i])
           .join(", ");
   return (
     span +
     " · " +
     (p.start === 0 && p.end === 1440
-      ? "Ganztägig"
+      ? text.allDay
       : minuteLabel(p.start) + "–" + minuteLabel(p.end))
   );
 }
@@ -73,11 +72,11 @@ function EditContext({
   close,
 }: Props & { edit: Edit; close: () => void }) {
   const save = useFormSave(currentSave);
+  const { text } = useLocale();
   const { item, profile } = edit;
   const kind = profile ? "profiles" : "places";
-  const title = profile ? "Zeitprofil" : "Ort";
   const [draft, set] = useState<Profile>(() => ({
-    days: order,
+    days: [...order],
     start: 0,
     end: 1440,
     id: crypto.randomUUID(),
@@ -121,9 +120,15 @@ function EditContext({
         change(s, n);
         const count = s.tasks.filter((t) => effective(t, s) <= n).length;
         if (count > (deleting ? removed : lost))
-          throw new RuleError("Neue Abläufe erkannt. Bitte erneut prüfen.");
+          throw new RuleError("newExpirations");
       },
-      title + (deleting ? " gelöscht" : " gespeichert"),
+      profile
+        ? deleting
+          ? "profileDeleted"
+          : "profileSaved"
+        : deleting
+          ? "placeDeleted"
+          : "placeSaved",
       deleting || !!lost,
     );
     if (ok) close();
@@ -131,7 +136,15 @@ function EditContext({
   }
   return (
     <Modal
-      title={title + (item ? " bearbeiten" : " hinzufügen")}
+      title={
+        profile
+          ? item
+            ? text.editProfile
+            : text.addProfile
+          : item
+            ? text.editPlace
+            : text.addPlace
+      }
       close={close}
       actions={
         <Button
@@ -139,13 +152,13 @@ function EditContext({
           disabled={!draft.name.trim() || invalid || (!!lost && !confirmed)}
           onClick={() => commit(update)}
         >
-          Speichern
+          {text.save}
         </Button>
       }
     >
       <TextField
         autoFocus
-        label="Name"
+        label={text.name}
         value={draft.name}
         onChange={(e) => set({ ...draft, name: e.target.value })}
       />
@@ -155,7 +168,7 @@ function EditContext({
             direction="row"
             flexWrap="wrap"
             role="group"
-            aria-label="Wochentage"
+            aria-label={text.weekdays}
           >
             {order.map((i) => (
               <Button
@@ -173,12 +186,12 @@ function EditContext({
                   });
                 }}
               >
-                {days[i]}
+                {text.weekdayShort[i]}
               </Button>
             ))}
           </Stack>
           <FormControlLabel
-            label="Ganztägig"
+            label={text.allDay}
             control={
               <Switch
                 checked={allDay}
@@ -198,7 +211,7 @@ function EditContext({
               {(["start", "end"] as const).map((field) => (
                 <TextField
                   key={field}
-                  label={field === "start" ? "Beginn" : "Ende"}
+                  label={field === "start" ? text.start : text.end}
                   type="time"
                   value={
                     draft[field] === 1440 ? "00:00" : minuteLabel(draft[field])
@@ -218,15 +231,10 @@ function EditContext({
               ))}
             </Stack>
           )}
-          {invalid && (
-            <Alert severity="warning">
-              Wähle mindestens einen Tag und ein gültiges Zeitfenster. Für
-              Zeiträume über Mitternacht zwei Profile verwenden.
-            </Alert>
-          )}
+          {invalid && <Alert severity="warning">{text.invalidProfile}</Alert>}
           {!!lost && (
             <FormControlLabel
-              label={lost + " Aufgaben laufen sofort ab. Änderung bestätigen."}
+              label={text.confirmExpiry(lost)}
               control={
                 <Switch checked={confirmed} onChange={(_, v) => confirm(v)} />
               }
@@ -236,9 +244,9 @@ function EditContext({
       )}
       {item && (
         <Remove name={item.name} remove={() => commit(remove, true)}>
-          <Typography>Betroffene Aufgaben: {affected.length}</Typography>
+          <Typography>{text.affectedTasks(affected.length)}</Typography>
           <TextField
-            label="Ersatz"
+            label={text.replacement}
             select
             value={replacement}
             slotProps={{
@@ -247,7 +255,7 @@ function EditContext({
             }}
             onChange={(e) => replace(e.target.value)}
           >
-            <MenuItem value="">Verknüpfungen entfernen</MenuItem>
+            <MenuItem value="">{text.removeLinks}</MenuItem>
             {data[kind]
               .filter((p) => p.id !== item.id)
               .map((p) => (
@@ -258,14 +266,11 @@ function EditContext({
           </TextField>
           {!replacement && affected.some((t) => t[kind].length === 1) && (
             <Typography>
-              Ohne weitere Einschränkung gilt die Aufgabe{" "}
-              {profile ? "jederzeit" : "überall"}.
+              {profile ? text.withoutProfile : text.withoutPlace}
             </Typography>
           )}
           {!!removed && (
-            <Alert severity="warning">
-              {removed} Aufgaben laufen sofort ab.
-            </Alert>
+            <Alert severity="warning">{text.expiryWarning(removed)}</Alert>
           )}
         </Remove>
       )}
@@ -274,10 +279,11 @@ function EditContext({
 }
 
 function Backup({ data, save, reset }: Props) {
+  const { text, dateLabel } = useLocale();
   const [incoming, set] = useState<{ data: State; restore: Save }>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   async function download() {
-    setError("");
+    setError(false);
     let content = "",
       date = "";
     const ok = await save((s, n) => {
@@ -295,28 +301,25 @@ function Backup({ data, save, reset }: Props) {
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
   return (
-    <Group title="Datensicherung">
+    <Group title={text.backup}>
       <Stack p={2} gap={1.5}>
-        <Typography variant="body2">
-          Deine Daten bleiben auf diesem Gerät. Die JSON-Datei ist
-          unverschlüsselt und lesbar. Bitte prüfe selbst, ob sie gespeichert
-          wurde.
-        </Typography>
+        <Typography variant="body2">{text.backupHelp}</Typography>
         <Typography color="text.secondary" variant="body2">
-          Letzter Export:{" "}
-          {data.lastExport
-            ? dateLabel(data.lastExport, true) + " · " + time(data.lastExport)
-            : "Noch keiner"}
+          {text.lastExport(
+            data.lastExport
+              ? dateLabel(data.lastExport, true) + " · " + time(data.lastExport)
+              : text.noExport,
+          )}
         </Typography>
         <Button
           startIcon={<Download size={18} />}
           variant="outlined"
           onClick={download}
         >
-          Daten exportieren
+          {text.exportData}
         </Button>
         <Button component="label" startIcon={<Upload size={18} />}>
-          Daten importieren
+          {text.importData}
           <input
             hidden
             type="file"
@@ -325,21 +328,19 @@ function Backup({ data, save, reset }: Props) {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
-              setError("");
+              setError(false);
               try {
                 set({ data: parseBackup(await file.text()), restore: save });
               } catch {
-                setError(
-                  "Sicherung ungültig oder Version nicht unterstützt. Deine Daten bleiben erhalten.",
-                );
+                setError(true);
               }
             }}
           />
         </Button>
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && <Alert severity="error">{text.invalidBackup}</Alert>}
         {incoming && (
           <Modal
-            title="Alle Daten ersetzen?"
+            title={text.replaceAllQuestion}
             close={() => set(undefined)}
             actions={
               <Button
@@ -355,21 +356,20 @@ function Backup({ data, save, reset }: Props) {
                   }
                 }}
               >
-                Alles ersetzen
+                {text.replaceAll}
               </Button>
             }
           >
             <Typography>
-              {incoming.data.tasks.length} Aufgaben ·{" "}
-              {incoming.data.goals.length} Vorsätze ·{" "}
-              {incoming.data.history.length} Archiveinträge ·{" "}
-              {incoming.data.places.length} Orte ·{" "}
-              {incoming.data.profiles.length} Zeitprofile
+              {text.backupCounts(
+                incoming.data.tasks.length,
+                incoming.data.goals.length,
+                incoming.data.history.length,
+                incoming.data.places.length,
+                incoming.data.profiles.length,
+              )}
             </Typography>
-            <Typography>
-              Alle bisherigen Daten und Einstellungen werden überschrieben. Dies
-              kann nicht rückgängig gemacht werden.
-            </Typography>
+            <Typography>{text.replaceAllHelp}</Typography>
           </Modal>
         )}
       </Stack>
@@ -378,20 +378,42 @@ function Backup({ data, save, reset }: Props) {
 }
 export function Settings(props: Props) {
   const { data, save } = props;
+  const locale = useLocale();
+  const { text, language, setLanguage } = locale;
   const [edit, setEdit] = useState<Edit>();
   const groups: { profile: boolean; items: (Profile | Place)[] }[] = [
     { profile: false, items: data.places },
     { profile: true, items: data.profiles },
   ];
-  const options = [
-    ["backupHint", "Nach 30 Tagen an Sicherung erinnern"],
-    ["permanentUndo", "Rückgängig ohne Zeitlimit"],
-    ["badge", "Kritische Aufgaben am App-Symbol anzeigen"],
-  ] as const;
+  const options = ["backupHint", "permanentUndo", "badge"] as const;
   return (
     <Stack gap={2.5}>
+      <Paper
+        elevation={0}
+        className="group"
+        sx={{ borderRadius: "18px", p: 2 }}
+      >
+        <TextField
+          label={text.language}
+          select
+          value={language}
+          onChange={(event) => {
+            if (isLanguage(event.target.value)) setLanguage(event.target.value);
+          }}
+          slotProps={{ select: { native: true } }}
+        >
+          {Object.entries(languages).map(([code, name]) => (
+            <option key={code} value={code} lang={code}>
+              {name}
+            </option>
+          ))}
+        </TextField>
+      </Paper>
       {groups.map(({ profile, items }) => (
-        <Group key={String(profile)} title={profile ? "Zeitprofile" : "Orte"}>
+        <Group
+          key={String(profile)}
+          title={profile ? text.profiles : text.places}
+        >
           {items.map((item) => (
             <ButtonBase
               key={item.id}
@@ -407,7 +429,7 @@ export function Settings(props: Props) {
                     color="text.secondary"
                     variant="body2"
                   >
-                    {describe(item)}
+                    {describe(item, locale)}
                   </Typography>
                 )}
               </span>
@@ -418,16 +440,16 @@ export function Settings(props: Props) {
             sx={{ width: "100%", justifyContent: "start", p: 2 }}
             onClick={() => setEdit({ profile })}
           >
-            + {profile ? "Zeitprofil" : "Ort"} hinzufügen
+            + {profile ? text.addProfile : text.addPlace}
           </Button>
         </Group>
       ))}
-      <Group title="Hinweise und Bedienung">
+      <Group title={text.remindersAndControls}>
         <Stack p={2} gap={1}>
           {frequencies.map((f) => (
             <FormControlLabel
               key={f}
-              label={periodText[f].hint}
+              label={text.periods[f].hint}
               control={
                 <Switch
                   checked={data.reminders[f].enabled}
@@ -440,10 +462,10 @@ export function Settings(props: Props) {
               }
             />
           ))}
-          {options.map(([key, label]) => (
+          {options.map((key) => (
             <FormControlLabel
               key={key}
-              label={label}
+              label={text[key]}
               control={
                 <Switch
                   checked={data[key]}
@@ -459,7 +481,7 @@ export function Settings(props: Props) {
           ))}
           {!navigator.setAppBadge && (
             <Typography variant="body2" color="text.secondary">
-              App-Symbole werden hier nicht unterstützt.
+              {text.badgesUnsupported}
             </Typography>
           )}
         </Stack>

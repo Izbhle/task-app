@@ -24,3 +24,5 @@ Initial scaffold · 2026-12-27. The IDs follow the German handover v1.0. Vitest 
 | T18 | Nicht geprüft | Offline cold start and draw passed on public Pages in Chromium and WebKit. Local v1 → v2 worker update with a draft open passed on both engines. Still need an installed iPhone run. |
 | T19 | Nicht geprüft | Keyboard open, focus, Escape and return, 320px dark theme at 120% and an axe smoke check passed. Verify VoiceOver, larger fonts, contrast and focus across all dialogs.              |
 | T20 | Bestanden     | HTML-like text rendered literally and persisted. Offline flow checks request origin, path and absence of test payload.                                                               |
+
+The language scenarios in `tests/language.spec.ts` exercise T01, T12, T18 and T19 in the production preview. They cover switching between German and English, English board and dialog labels, English date and archive labels, preserved user content, and restarting and switching offline. The installed iPhone checks above remain open.

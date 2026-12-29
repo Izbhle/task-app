@@ -9,19 +9,32 @@ import {
 } from "./model";
 import { effective, names, ordered, critical } from "./schedule";
 
-export class RuleError extends Error {}
+type RuleErrorCode =
+  | "missingEntry"
+  | "titleRequired"
+  | "noChanceBeforeDue"
+  | "periodAlreadyEnded"
+  | "unitsRemaining"
+  | "dataConflict"
+  | "invalidBackup"
+  | "periodChangedCheck"
+  | "periodEndedReopen"
+  | "periodChangedReopen"
+  | "newExpirations";
+
+export class RuleError extends Error {
+  constructor(readonly code: RuleErrorCode) {
+    super(code);
+  }
+}
 export function requireItem<T extends { id: string }>(list: T[], id: string) {
   const item = list.find((i) => i.id === id);
-  if (!item)
-    throw new RuleError("Eintrag nicht mehr verfügbar. Bitte erneut öffnen.");
+  if (!item) throw new RuleError("missingEntry");
   return item;
 }
 export function saveTicket(s: State, t: Ticket, now: number, direct = false) {
-  if (!t.title.trim()) throw new RuleError("Bitte einen Titel eingeben.");
-  if (effective(t, s) <= now)
-    throw new RuleError(
-      "Keine Gelegenheit vor der Frist. Bitte Datum oder Zeitprofil ändern.",
-    );
+  if (!t.title.trim()) throw new RuleError("titleRequired");
+  if (effective(t, s) <= now) throw new RuleError("noChanceBeforeDue");
   const old = s.tasks.find((i) => i.id === t.id);
   const rank =
     old && old.priority === t.priority
@@ -84,8 +97,7 @@ export function setUnitDefault(goal: Goal, units: number) {
 }
 
 export function recordUnit(s: State, g: Goal, now: number) {
-  if (g.status !== "Offen")
-    throw new RuleError("Dieser Zeitraum ist bereits beendet.");
+  if (g.status !== "Offen") throw new RuleError("periodAlreadyEnded");
   if (g.completedUnits + 1 === unitTarget(g))
     closePeriod(s, g, "Erledigt", now);
   else g.completedUnits++;
@@ -97,12 +109,10 @@ export function closePeriod(
   status: "Erledigt" | "Ausgesetzt",
   ended: number,
 ) {
-  if (g.status !== "Offen")
-    throw new RuleError("Dieser Zeitraum ist bereits beendet.");
+  if (g.status !== "Offen") throw new RuleError("periodAlreadyEnded");
   const units = unitTarget(g);
   if (status === "Erledigt") {
-    if (g.completedUnits + 1 !== units)
-      throw new RuleError("Es fehlen noch Einheiten.");
+    if (g.completedUnits + 1 !== units) throw new RuleError("unitsRemaining");
     g.completedUnits++;
   }
   g.unitOverride = units;
@@ -185,10 +195,9 @@ export function reorder(
   sorted.forEach((v, i) => {
     v.rank = i;
   });
-  return (
-    item.title +
-    " · Position " +
-    (pos + 1) +
-    ("priority" in item ? " · " + item.priority : "")
-  );
+  return {
+    title: item.title,
+    position: pos + 1,
+    priority: "priority" in item ? item.priority : undefined,
+  };
 }

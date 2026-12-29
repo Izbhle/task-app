@@ -9,8 +9,10 @@ import {
   List,
   Zap,
 } from "lucide-react";
-import { periodText, periodLabel, periodRange } from "./periods";
-import { day, local, nextReset, dateLabel, time } from "../domain/calendar";
+import { periodLabel, periodRange } from "./periods";
+import { useLocale } from "../i18n/LanguageProvider";
+import type { Locale, Message } from "../i18n/locale";
+import { day, local, nextReset } from "../domain/calendar";
 import {
   type Ticket,
   type State,
@@ -47,21 +49,13 @@ export const boards = [
 export type Board = (typeof boards)[number];
 export const icons = [Zap, List, CircleCheck, Repeat2];
 const emptyText = [
-  [
-    "Alles frei",
-    "Ziehe eine Aufgabe oder plane unter „Vorgeplant“ etwas Neues ein.",
-  ],
-  ["Noch nichts vorgeplant", "Plane deine erste Aufgabe. Ein Titel genügt."],
-  [
-    "Noch keine Einträge",
-    "Hier findest du beendete Aufgaben und vergangene Ziele.",
-  ],
-  [
-    "Noch keine Vorsätze",
-    "Lege ein Ziel für jeden Tag, jede Woche oder jeden Monat fest.",
-  ],
-];
+  ["nowEmptyTitle", "nowEmptyBody"],
+  ["plannedEmptyTitle", "plannedEmptyBody"],
+  ["archiveEmptyTitle", "archiveEmptyBody"],
+  ["goalsEmptyTitle", "goalsEmptyBody"],
+] as const;
 function Empty({ board }: { board: Board }) {
+  const { text } = useLocale();
   const index = boards.indexOf(board);
   const Icon = icons[index],
     [heading, body] = emptyText[index];
@@ -81,10 +75,10 @@ function Empty({ board }: { board: Board }) {
         </span>
       </Box>
       <Typography variant="h2" fontSize="1.25rem" fontWeight={700}>
-        {heading}
+        {text[heading]}
       </Typography>
       <Typography sx={{ maxWidth: 300 }} color="text.secondary">
-        {body}
+        {text[body]}
       </Typography>
     </div>
   );
@@ -96,14 +90,14 @@ type Props = {
   board: Board;
   editTask: (t: Ticket) => void;
   editGoal: (g: Goal) => void;
-  notify: (s: string) => void;
+  notify: (message: Message) => void;
 };
-function dueText(t: Ticket) {
+function dueText(t: Ticket, { text, dateLabel, timeLabel }: Locale) {
   return typeof t.due === "string"
-    ? dateLabel(local(t.due), true) + " · Tagesende"
+    ? dateLabel(local(t.due), true) + " · " + text.endOfDay
     : t.due === null
       ? ""
-      : dateLabel(t.due, true) + " · " + time(t.due) + " Uhr";
+      : dateLabel(t.due, true) + " · " + timeLabel(t.due);
 }
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -132,30 +126,32 @@ function TaskCard({
   actions?: ReactNode;
 }) {
   const { data, now, save, editTask } = props;
+  const locale = useLocale();
+  const { text, dateLabel, timeLabel } = locale;
   const [draft, setDraft] = useState<{ notes: string; submit: Save }>();
   const active = t.accepted !== null;
   const urgent = critical(t, data, now),
     end = effective(t, data);
-  const places = names(data.places, t.places).join(", ") || "Überall";
-  const windows = names(data.profiles, t.profiles).join(", ") || "Jederzeit";
+  const places = names(data.places, t.places).join(", ") || text.anywhere;
+  const windows = names(data.profiles, t.profiles).join(", ") || text.anytime;
   const last = end < deadline(t);
   const prefix = urgent
     ? day(end - 1) === day(now)
-      ? "Letzter Tag"
-      : "Vorrang"
+      ? text.lastDay
+      : text.urgent
     : active
-      ? "Aktiv"
-      : t.priority;
+      ? text.active
+      : text.priorities[t.priority];
   const subtitle =
     prefix +
     " · " +
     (last
-      ? "bis " + dateLabel(end) + " " + time(end) + " Uhr"
-      : dueText(t) || places);
+      ? text.until(dateLabel(end), timeLabel(end))
+      : dueText(t, locale) || places);
   function finish(status: "Abgeschlossen" | "Abgebrochen") {
     return save(
       (s, n) => endTask(s, requireItem(s.tasks, t.id), status, n),
-      status,
+      ({ text }) => text.status[status],
       true,
     );
   }
@@ -168,38 +164,41 @@ function TaskCard({
       urgent={urgent}
     >
       {t.notes && <Typography className="notes">{t.notes}</Typography>}
-      <Detail label="Priorität" value={t.priority} />
-      <Detail label="Orte" value={places} />
-      <Detail label="Zeitprofile" value={windows} />
+      <Detail label={text.priority} value={text.priorities[t.priority]} />
+      <Detail label={text.places} value={places} />
+      <Detail label={text.profiles} value={windows} />
       {t.from && (
-        <Detail label="Verfügbar ab" value={dateLabel(local(t.from), true)} />
+        <Detail
+          label={text.availableFrom}
+          value={dateLabel(local(t.from), true)}
+        />
       )}
       {t.due !== null && (
         <Detail
-          label={t.important ? "Frist · Wichtig" : "Frist"}
-          value={dueText(t)}
+          label={t.important ? text.importantDue : text.due}
+          value={dueText(t, locale)}
         />
       )}
       {last && (
         <Detail
-          label="Letzte Gelegenheit"
-          value={dateLabel(end, true) + " · " + time(end) + " Uhr"}
+          label={text.lastChance}
+          value={dateLabel(end, true) + " · " + timeLabel(end)}
         />
       )}
       {active ? (
         <>
           <Button variant="contained" onClick={() => finish("Abgeschlossen")}>
-            Abschließen
+            {text.complete}
           </Button>
           <Button onClick={() => setDraft({ notes: t.notes, submit: save })}>
-            Anmerkungen ändern
+            {text.editNotes}
           </Button>
           <Button color="inherit" onClick={() => finish("Abgebrochen")}>
-            Abbrechen
+            {text.cancel}
           </Button>
           {draft && (
             <Modal
-              title="Anmerkungen ändern"
+              title={text.editNotes}
               close={() => setDraft(undefined)}
               actions={
                 <Button
@@ -208,12 +207,12 @@ function TaskCard({
                     if (
                       await draft.submit((s) => {
                         requireItem(s.tasks, t.id).notes = draft.notes;
-                      }, "Gespeichert")
+                      }, "saved")
                     )
                       setDraft(undefined);
                   }}
                 >
-                  Speichern
+                  {text.save}
                 </Button>
               }
             >
@@ -231,12 +230,12 @@ function TaskCard({
             onClick={() =>
               save((s, n) => {
                 requireItem(s.tasks, t.id).accepted = n;
-              }, "Aufgabe übernommen")
+              }, "taskAccepted")
             }
           >
-            Aufgabe übernehmen
+            {text.acceptTask}
           </Button>
-          <Button onClick={() => editTask(t)}>Bearbeiten</Button>
+          <Button onClick={() => editTask(t)}>{text.edit}</Button>
           {actions}
           <Remove
             name={t.title}
@@ -246,7 +245,7 @@ function TaskCard({
                   requireItem(s.tasks, t.id);
                   s.tasks = s.tasks.filter((i) => i.id !== t.id);
                 },
-                "Aufgabe gelöscht",
+                "taskDeleted",
                 true,
               )
             }
@@ -266,7 +265,8 @@ function GoalCard({
   actions?: ReactNode;
 }) {
   const { save, board, editGoal } = props;
-  const text = periodText[g.frequency];
+  const { text, dateLabel } = useLocale();
+  const period = text.periods[g.frequency];
   const reset = nextReset(g.frequency, g.periodStart);
   const currentPeriod = board === "Aktuell";
   const target = currentPeriod ? (g.override ?? g.standard) : g.standard;
@@ -278,13 +278,13 @@ function GoalCard({
       (s, n) => {
         const current = requireItem(s.goals, g.id);
         if (current.periodStart !== g.periodStart)
-          throw new RuleError(
-            "Der Zeitraum hat gewechselt. Bitte erneut prüfen.",
-          );
+          throw new RuleError("periodChangedCheck");
         if (status === "Erledigt") recordUnit(s, current, n);
         else closePeriod(s, current, status, n);
       },
-      status === "Erledigt" && partial ? "Einheit abgeschlossen" : status,
+      status === "Erledigt" && partial
+        ? "unitRecorded"
+        : ({ text }) => text.status[status],
       true,
       g.id,
     );
@@ -297,30 +297,32 @@ function GoalCard({
       title={g.title}
       subtitle={
         <>
-          {text.label} ·{" "}
-          {currentPeriod ? target || text.target + " offen" : g.status}
+          {period.label} ·{" "}
+          {currentPeriod ? target || period.targetOpen : text.status[g.status]}
           {currentPeriod ? (
             <UnitProgress done={g.completedUnits} total={units} />
           ) : (
-            g.defaultUnits > 1 && " · " + g.defaultUnits + " Einheiten"
+            g.defaultUnits > 1 && " · " + text.unitCount(g.defaultUnits)
           )}
         </>
       }
     >
-      <Detail label="Nächste Wiederholung" value={dateLabel(reset, true)} />
+      <Detail label={text.nextRepeat} value={dateLabel(reset, true)} />
       {g.nextSchedule && (
         <Typography variant="body2" color="secondary">
-          {periodText[g.nextSchedule.frequency].label} ab{" "}
-          {dateLabel(reset, true)}
+          {text.scheduledFrom(
+            text.periods[g.nextSchedule.frequency].label,
+            dateLabel(reset, true),
+          )}
           {g.nextSchedule.standard && " · " + g.nextSchedule.standard}
         </Typography>
       )}
       {!currentPeriod && target && (
-        <Typography className="notes">Standard · {target}</Typography>
+        <Typography className="notes">{text.defaultTarget(target)}</Typography>
       )}
       {notes && <Typography className="notes">{notes}</Typography>}
       <Button variant="outlined" color="secondary" onClick={() => editGoal(g)}>
-        {currentPeriod ? text.target + " ändern" : "Bearbeiten"}
+        {currentPeriod ? period.editTarget : text.edit}
       </Button>
       {currentPeriod ? (
         <>
@@ -329,10 +331,10 @@ function GoalCard({
             variant="contained"
             onClick={() => finish("Erledigt")}
           >
-            {partial ? "Einheit abgeschlossen" : text.forPeriod + " erledigt"}
+            {partial ? text.unitCompleted : period.done}
           </Button>
           <Button color="secondary" onClick={() => finish("Ausgesetzt")}>
-            {text.forPeriod} aussetzen
+            {period.skip}
           </Button>
         </>
       ) : (
@@ -345,12 +347,12 @@ function GoalCard({
                 (s) => {
                   s.goals = s.goals.filter((i) => i.id !== g.id);
                 },
-                "Vorsatz gelöscht",
+                "goalDeleted",
                 true,
               )
             }
           >
-            Bisherige Einträge bleiben im Archiv.
+            {text.goalHistoryKept}
           </Remove>
         </>
       )}
@@ -358,6 +360,8 @@ function GoalCard({
   );
 }
 function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
+  const locale = useLocale();
+  const { text, dateLabel, timeLabel } = locale;
   const period = h.kind === "period",
     title = period ? h.title : h.task.title,
     notes = period ? h.notes : h.task.notes;
@@ -376,36 +380,42 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
         )
       }
       subtitle={
-        h.status +
+        text.status[h.status] +
         " · " +
         (period
-          ? periodLabel(h.frequency, h.periodStart)
-          : time(h.ended) + " Uhr")
+          ? periodLabel(h.frequency, h.periodStart, locale)
+          : timeLabel(h.ended))
       }
     >
       <Detail
-        label={h.status}
-        value={dateLabel(h.ended, true) + " · " + time(h.ended) + " Uhr"}
+        label={text.status[h.status]}
+        value={dateLabel(h.ended, true) + " · " + timeLabel(h.ended)}
       />
       {period ? (
         <>
           <Detail
-            label={periodText[h.frequency].unit}
-            value={periodRange(h.frequency, h.periodStart)}
+            label={text.periods[h.frequency].unit}
+            value={periodRange(h.frequency, h.periodStart, locale)}
           />
           <UnitProgress done={h.completedUnits} total={h.units} />
           <Typography>{h.target}</Typography>
         </>
       ) : (
         <>
-          <Detail label="Priorität" value={h.task.priority} />
-          <Detail label="Orte" value={h.locations.join(", ") || "Überall"} />
           <Detail
-            label="Zeitprofile"
-            value={h.windows.join(", ") || "Jederzeit"}
+            label={text.priority}
+            value={text.priorities[h.task.priority]}
+          />
+          <Detail
+            label={text.places}
+            value={h.locations.join(", ") || text.anywhere}
+          />
+          <Detail
+            label={text.profiles}
+            value={h.windows.join(", ") || text.anytime}
           />
           {h.task.due !== null && (
-            <Detail label="Frist" value={dueText(h.task)} />
+            <Detail label={text.due} value={dueText(h.task, locale)} />
           )}
         </>
       )}
@@ -417,7 +427,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
             (s) => {
               s.history = s.history.filter((i) => i.id !== h.id);
             },
-            "Eintrag gelöscht",
+            "entryDeleted",
             true,
           )
         }
@@ -427,6 +437,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
 }
 export function Boards(props: Props) {
   const { board, now, data, save, notify } = props;
+  const { text, dateLabel } = useLocale();
   const active = board === "Aktuell",
     planned = board === "Vorgeplant",
     templates = board === "Vorsätze";
@@ -439,11 +450,23 @@ export function Boards(props: Props) {
       ? [...data.history].sort((a, b) => b.ended - a.ended)
       : [];
   async function move(from: string, to: string) {
-    let message = "";
+    let message: Message | undefined;
     if (
-      await save((s, n) => {
-        message = reorder(s, templates, from, to, n);
-      })
+      (await save((s, n) => {
+        const { title, position, priority } = reorder(
+          s,
+          templates,
+          from,
+          to,
+          n,
+        );
+        message = ({ text }) =>
+          title +
+          " · " +
+          text.position(position) +
+          (priority ? " · " + text.priorities[priority] : "");
+      })) &&
+      message
     )
       notify(message);
   }
@@ -454,7 +477,7 @@ export function Boards(props: Props) {
       {templates ? (
         <>
           <Typography variant="body2" color="text.secondary" fontWeight={650}>
-            Reihenfolge und Standardziele
+            {text.orderingAndTargets}
           </Typography>
           <SortList
             items={goals}
@@ -464,8 +487,7 @@ export function Boards(props: Props) {
             )}
           />
           <Typography color="text.secondary" variant="body2" mt={2}>
-            Jeder Vorsatz startet mit seinem Standardziel. In „Aktuell“ kannst
-            du das Ziel für den laufenden Zeitraum ändern oder aussetzen.
+            {text.goalDefaultsHint}
           </Typography>
         </>
       ) : (
@@ -496,9 +518,9 @@ export function Boards(props: Props) {
                 color="text.secondary"
               >
                 {d === day(now)
-                  ? "Heute"
+                  ? text.today
                   : d === day(local(day(now), -1))
-                    ? "Gestern"
+                    ? text.yesterday
                     : dateLabel(h.ended, true)}
               </Typography>
             )}

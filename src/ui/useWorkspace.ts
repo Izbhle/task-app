@@ -3,11 +3,12 @@ import { store, type Snapshot, type Change } from "../data/store";
 import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
+import type { Message, TextKey } from "../i18n/locale";
 
-type Notice = { text: string; key: number; undo?: Change; undoGroup?: string };
+type Notice = { text: Message; key: number; undo?: Change; undoGroup?: string };
 export type Save = (
   change: Change,
-  message?: string,
+  message?: Message,
   undoable?: boolean,
   undoGroup?: string,
 ) => Promise<boolean>;
@@ -19,12 +20,12 @@ export function useFormSave(save: Save) {
 export function useWorkspace() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [now, setNow] = useState(Date.now);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<TextKey | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
   const seq = useRef(0);
   const busy = useRef(false);
   const notify = useCallback(
-    (text: string, undo?: Change, undoGroup?: string) => {
+    (text: Message, undo?: Change, undoGroup?: string) => {
       const key = ++seq.current;
       setNotices((prev) => {
         const pending = prev.filter((n) => n.undo);
@@ -41,7 +42,7 @@ export function useWorkspace() {
       setSnapshot(result.snapshot);
       setNow(result.now);
     } catch {
-      setError("Lokaler Speicher nicht verfügbar. Bitte erneut versuchen.");
+      setError("storageUnavailable");
     }
   }, []);
   const save: Save = async (change, message, undoable = false, undoGroup) => {
@@ -51,15 +52,11 @@ export function useWorkspace() {
       const result = await store.transact(snapshot.version, change, undoable);
       setSnapshot(result.snapshot);
       setNow(result.now);
-      setError("");
+      setError(null);
       if (message) notify(message, result.undo, undoGroup);
       return true;
     } catch (e) {
-      setError(
-        e instanceof RuleError
-          ? e.message
-          : "Speichern fehlgeschlagen. Eingaben prüfen und erneut versuchen.",
-      );
+      setError(e instanceof RuleError ? e.code : "saveFailed");
       await refresh();
       return false;
     } finally {
