@@ -1,6 +1,6 @@
 # 0009 · App calendar for optional task dates
 
-Accepted · 2026-12-29
+Superseded by [ADR 0010](0010-native-task-fields.md).
 
 ## Context
 

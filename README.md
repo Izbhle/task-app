@@ -8,7 +8,7 @@ The planner starts in German. Choose **Einstellungen → Sprache → English** t
 
 ## Optional task dates
 
-Open **Verfügbar ab** or **Frist** in the task editor and choose a day. To remove an existing date, open its calendar, choose **Zurücksetzen** and save the task. Resetting the deadline also clears its time and important flag.
+Use the native date and time pickers. To remove an optional value, choose **Startdatum löschen**, **Frist löschen** or **Uhrzeit löschen** and save. Clearing the time keeps the date and importance. Clearing the deadline removes both its time and importance.
 
 ## Recurring goals
 

@@ -145,13 +145,7 @@ test("T04 T09 reorders and takes multiple tasks with no availability gate", asyn
   ).toContainText("Zweite");
   await page.getByText("Zweite", { exact: true }).click();
   await button(page, "Bearbeiten").click();
-  await button(page, "Verfügbar ab").click();
-  const calendar = page.getByRole("dialog", { name: "Verfügbar ab" });
-  const year = calendar.getByRole("textbox", { name: "Jahr" });
-  await year.fill("2099");
-  await year.press("Enter");
-  await calendar.getByRole("combobox", { name: "Monat" }).selectOption("11");
-  await calendar.getByRole("button", { name: /, 1\. Dezember 2099$/ }).click();
+  await page.getByLabel("Verfügbar ab", { exact: true }).fill("2099-12-01");
   await button(page, "Speichern").click();
   await button(page, "Aufgabe übernehmen").click();
   await page.getByText("Erste", { exact: true }).click();
