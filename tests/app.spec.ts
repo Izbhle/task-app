@@ -36,7 +36,9 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
   await button(cold, "Aufgabe ziehen").dblclick();
   await expect(cold.getByText("Paket holen", { exact: true })).toBeVisible();
   await expect(cold.getByText("Karte schreiben")).toHaveCount(0);
-  await cold.getByText("Paket holen", { exact: true }).click();
+  const task = cold.getByRole("button", { name: /Paket holen/ });
+  await expect(task.locator("svg.lucide-square")).toBeVisible();
+  await task.click();
   await button(cold, "Anmerkungen ändern").click();
   const notes = "<img src=x onerror=alert(1)> & Grüße";
   await cold.getByLabel("Anmerkungen", { exact: true }).fill(notes);
@@ -49,8 +51,10 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
   await cold.getByText("Paket holen", { exact: true }).click();
   await expect(cold.getByText(notes)).toBeVisible();
   await button(cold, "Abschließen").click();
-  await button(cold, "Abgeschlossen").click();
-  await expect(cold.getByText("Paket holen", { exact: true })).toHaveCount(1);
+  const archive = button(cold, "Abgeschlossen");
+  await expect(archive.locator("svg.lucide-square-check")).toBeVisible();
+  await archive.click();
+  await expect(task.locator("svg.lucide-square-check")).toBeVisible();
   expect(
     requests.every(
       (url) =>

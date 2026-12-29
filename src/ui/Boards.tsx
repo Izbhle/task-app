@@ -2,9 +2,9 @@ import { UnitProgress } from "./GoalUnits";
 import { useState, type ReactNode } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import {
-  CircleCheck,
   Repeat2,
   Square,
+  SquareCheck,
   TriangleAlert,
   List,
   Zap,
@@ -47,7 +47,7 @@ export const boards = [
   "Vorsätze",
 ] as const;
 export type Board = (typeof boards)[number];
-export const icons = [Zap, List, CircleCheck, Repeat2];
+export const icons = [Zap, List, SquareCheck, Repeat2];
 const emptyText = [
   ["nowEmptyTitle", "nowEmptyBody"],
   ["plannedEmptyTitle", "plannedEmptyBody"],
@@ -374,7 +374,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
         period ? (
           <Repeat2 />
         ) : h.status === "Abgeschlossen" ? (
-          <CircleCheck size={21} />
+          <SquareCheck size={20} />
         ) : (
           <Square size={20} />
         )
