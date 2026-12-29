@@ -39,6 +39,7 @@ jobs:
           tagged=$(git rev-parse --verify "refs/tags/${TAG}^{commit}")
           [[ "$tagged" == "$(git rev-parse HEAD)" ]]
           git merge-base --is-ancestor HEAD origin/main
+          printf 'VITE_APP_VERSION=%s\n' "$TAG" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
         with:
           node-version: 24

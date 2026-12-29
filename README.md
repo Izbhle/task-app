@@ -47,6 +47,8 @@ The check command runs Prettier, ESLint, Vitest with Europe/Berlin fixtures, str
 3. Wait for **Offline verfügbar** in settings. Create a disposable task, close the app, enable airplane mode and reopen from the Home Screen. Draw and complete the task. Reopen to check history. Test an export before relying on the installation.
 4. To update, open the app online. When prompted, save edits, close all app windows and reopen. A new worker waits for the previous one to finish. Back up before changing versions or origins.
 
+**Einstellungen** shows the version of the app you have open, including offline. Tagged releases display their release tag. Builds without a release tag show **Entwicklungsbuild**.
+
 ## Storage and recovery
 
 The app stores records in this browser’s IndexedDB. Browser cleanup, removing the app, device loss or storage pressure can erase local state. There is no remote restore. The app handles elapsed deadlines and missed weeks when it resumes. Badges depend on platform support and permission. Closed-app notifications are not guaranteed.

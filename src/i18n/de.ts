@@ -4,6 +4,8 @@ export const de = {
   settings: "Einstellungen",
   backToBoard: "Zurück zum Board",
   language: "Sprache",
+  appVersion: (version: string) => `App-Version ${version}`,
+  developmentBuild: "Entwicklungsbuild",
   boardsLabel: "Boards",
   loading: "Wird geladen …",
   retry: "Erneut versuchen",

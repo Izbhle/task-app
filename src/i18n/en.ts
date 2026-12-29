@@ -6,6 +6,8 @@ export const en = {
   settings: "Settings",
   backToBoard: "Back to board",
   language: "Language",
+  appVersion: (version: string) => `App version ${version}`,
+  developmentBuild: "Development build",
   boardsLabel: "Boards",
   loading: "Loading…",
   retry: "Try again",

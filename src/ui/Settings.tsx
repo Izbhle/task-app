@@ -408,6 +408,11 @@ export function Settings(props: Props) {
             </option>
           ))}
         </TextField>
+        <Typography color="text.secondary" variant="body2" mt={1.5}>
+          {text.appVersion(
+            import.meta.env.VITE_APP_VERSION || text.developmentBuild,
+          )}
+        </Typography>
       </Paper>
       {groups.map(({ profile, items }) => (
         <Group
