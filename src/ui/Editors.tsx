@@ -64,6 +64,13 @@ export function Notes({
     />
   );
 }
+const clearDateButton = {
+  minHeight: 44,
+  '&[aria-disabled="true"]': {
+    color: "text.disabled",
+    pointerEvents: "none",
+  },
+};
 export function TaskEditor({
   data,
   now,
@@ -168,20 +175,40 @@ export function TaskEditor({
             value={t.profiles}
             change={(profiles) => set({ ...t, profiles })}
           />
-          <TextField
-            label={text.availableFrom}
-            type="date"
-            slotProps={{ inputLabel: { shrink: true } }}
-            value={t.from ?? ""}
-            onChange={(e) => set({ ...t, from: e.target.value || null })}
-          />
-          <TextField
-            label={text.due}
-            type="date"
-            slotProps={{ inputLabel: { shrink: true } }}
-            value={due}
-            onChange={(e) => setDue(e.target.value, at)}
-          />
+          <Stack gap={0.5} alignItems="start">
+            <TextField
+              fullWidth
+              label={text.availableFrom}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={t.from ?? ""}
+              onChange={(e) => set({ ...t, from: e.target.value || null })}
+            />
+            <Button
+              aria-disabled={!t.from}
+              onClick={t.from ? () => set({ ...t, from: null }) : undefined}
+              sx={clearDateButton}
+            >
+              {text.clearAvailableFrom}
+            </Button>
+          </Stack>
+          <Stack gap={0.5} alignItems="start">
+            <TextField
+              fullWidth
+              label={text.due}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={due}
+              onChange={(e) => setDue(e.target.value, at)}
+            />
+            <Button
+              aria-disabled={!due}
+              onClick={due ? () => setDue("", "") : undefined}
+              sx={clearDateButton}
+            >
+              {text.clearDue}
+            </Button>
+          </Stack>
           {due && (
             <>
               <TextField
