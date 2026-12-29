@@ -49,6 +49,8 @@ export const de = {
   profiles: "Zeitprofile",
   availableFrom: "Verfügbar ab",
   due: "Frist",
+  clearAvailableFrom: "Startdatum löschen",
+  clearDue: "Frist löschen",
   importantDue: "Frist · Wichtig",
   lastChance: "Letzte Gelegenheit",
   complete: "Abschließen",

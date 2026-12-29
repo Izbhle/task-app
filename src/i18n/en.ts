@@ -50,6 +50,8 @@ export const en = {
   profiles: "Time profiles",
   availableFrom: "Available from",
   due: "Deadline",
+  clearAvailableFrom: "Clear start date",
+  clearDue: "Clear deadline",
   importantDue: "Deadline · Important",
   lastChance: "Last chance",
   complete: "Complete",

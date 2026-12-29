@@ -168,20 +168,40 @@ export function TaskEditor({
             value={t.profiles}
             change={(profiles) => set({ ...t, profiles })}
           />
-          <TextField
-            label={text.availableFrom}
-            type="date"
-            slotProps={{ inputLabel: { shrink: true } }}
-            value={t.from ?? ""}
-            onChange={(e) => set({ ...t, from: e.target.value || null })}
-          />
-          <TextField
-            label={text.due}
-            type="date"
-            slotProps={{ inputLabel: { shrink: true } }}
-            value={due}
-            onChange={(e) => setDue(e.target.value, at)}
-          />
+          <Stack gap={0.5} alignItems="start">
+            <TextField
+              fullWidth
+              label={text.availableFrom}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={t.from ?? ""}
+              onChange={(e) => set({ ...t, from: e.target.value || null })}
+            />
+            <Button
+              disabled={!t.from}
+              onClick={() => set({ ...t, from: null })}
+              sx={{ minHeight: 44 }}
+            >
+              {text.clearAvailableFrom}
+            </Button>
+          </Stack>
+          <Stack gap={0.5} alignItems="start">
+            <TextField
+              fullWidth
+              label={text.due}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              value={due}
+              onChange={(e) => setDue(e.target.value, at)}
+            />
+            <Button
+              disabled={!due}
+              onClick={() => setDue("", "")}
+              sx={{ minHeight: 44 }}
+            >
+              {text.clearDue}
+            </Button>
+          </Stack>
           {due && (
             <>
               <TextField
