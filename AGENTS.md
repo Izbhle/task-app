@@ -4,9 +4,10 @@
 
 1. Read this file, README.md, docs/adr/ and the latest entry in docs/sessions/. Check branch, remote, status and recent commits. Preserve unrelated edits.
 2. Identify the user outcome and corresponding T01–T20 cases in docs/acceptance.md. Pick a small end-to-end change. Implement, run checks, inspect the result and repair failures autonomously. Record unresolved product choices. Ask only when scope, authority or a consequential choice is unclear.
-3. Work in the one root application. Use focused feature branches and PRs into main. PRs and main pushes run checks only. Publish GitHub Pages only when the owner requests a deployment. Tags identify immutable verified revisions and do not deploy by themselves. Deploy an exact tag and environment through the explicit owner-authorized workflow after the corresponding acceptance gate; verify the live build. See ADR 0011. A request to change code alone does not authorize a merge, release, changing repository settings or uploading user data.
+3. Work in the one root application. Use focused feature branches and PRs into main. PRs and ordinary main pushes run checks only. An owner-approved task under the applicable owner-approved project release policy authorizes the routine independently reviewed exact-head merge after passing required CI, candidate tagging/testing/deployment, and the Tester promoting the exact candidate once all included PRs pass required checks and acceptance cases. Owner involvement is only for genuinely required real-device evidence or exceptional decisions; no second routine merge or release approval. Tags identify immutable verified revisions and do not deploy by themselves under ADR 0011. Verify actual live releases. This does not authorize settings/permission/infra changes, new public exposure, destructive actions, uploading user data, unsafe cutover or changed scope. Until the exceptional transition prerequisites in ADR 0011 are resolved and the new workflow is active, the existing stable release procedure in ADR 0006 remains in force. Respect any explicit pause and platform protection.
+
 4. Skip desktop previews and standalone desktop downloads. Share the GitHub PR and verification results for review. Keep running automated browser tests.
-5. Follow the [small-task workflow](docs/small-tasks.md) when the owner requests the two-subagent procedure.
+5. Follow the [small-task workflow](docs/small-tasks.md) for routine changes; fixed roles clarify responsibilities and prevent avoidable issues.
 
 ## Design contract
 

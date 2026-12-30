@@ -33,6 +33,26 @@ function compare(left, right) {
   // Release candidates precede their corresponding stable release.
   return Math.sign(b.length - a.length);
 }
+// The public receipt contains only PR numbers and an opaque digest of the
+// Tester's private evidence ledger, not the underlying hardware or user data.
+export function canonicalPrs(value, allowEmpty = false) {
+  if (
+    !Array.isArray(value) ||
+    (!allowEmpty && !value.length) ||
+    value.length > 1000 ||
+    value.some((n) => !Number.isSafeInteger(n) || n < 1) ||
+    new Set(value).size !== value.length
+  )
+    throw new Error("Invalid PR coverage");
+  return [...value].sort((a, b) => a - b);
+}
+const samePrs = (left, right) =>
+  JSON.stringify(canonicalPrs(left)) === JSON.stringify(canonicalPrs(right));
+const evidenceHash = /^[a-f0-9]{64}$/;
+function validRequestId(value) {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
 function validateRelease(record, environment) {
   if (
     !record ||
@@ -45,6 +65,29 @@ function validateRelease(record, environment) {
     Array.isArray(record.files)
   )
     throw new Error("Invalid deployment receipt");
+  if (!validRequestId(record.releaseRequest))
+    throw new Error("Invalid release request reference");
+  if (environment === "test") canonicalPrs(record.includedPrs);
+  else if (record.bootstrap === true) {
+    if (
+      record.tag !== baseline.tag ||
+      record.sha !== baseline.sha ||
+      record.includedPrs ||
+      record.acceptance
+    )
+      throw new Error("Invalid legacy bootstrap receipt");
+  } else {
+    const accepted = record.acceptance;
+    if (
+      !accepted ||
+      accepted.candidateSha !== record.sha ||
+      !candidate.test(accepted.candidateTag) ||
+      accepted.candidateTag.split("-rc.")[0] !== record.tag ||
+      !evidenceHash.test(accepted.evidenceSha256) ||
+      !samePrs(record.includedPrs, accepted.prs)
+    )
+      throw new Error("Invalid acceptance receipt");
+  }
   const entries = Object.entries(record.files);
   if (
     !entries.length ||
@@ -123,10 +166,11 @@ export async function assertLiveState(expectedState, fetcher = fetchSite) {
     throw new Error("Live deployment changed before publication");
   const state = bytes
     ? validateState(JSON.parse(bytes.toString("utf8")))
-    : { prod: baseline, test: null };
+    : null;
+  const records = state ?? { prod: baseline, test: null };
   for (const [environment, record] of [
-    ["prod", state.prod],
-    ["test", state.test],
+    ["prod", records.prod],
+    ["test", records.test],
   ]) {
     if (!record) continue;
     for (const [file, hash] of Object.entries(record.files)) {
@@ -139,6 +183,7 @@ export async function assertLiveState(expectedState, fetcher = fetchSite) {
         );
     }
   }
+  return state;
 }
 
 function verifyApplicationAssets(candidateRecord, productionRecord) {
@@ -166,31 +211,32 @@ export function patchLegacyWorker(text) {
   return text.replace(old, replacement).replace(cleanups[0], "");
 }
 
-// Compose complete Pages site. No command in this module deploys or tags.
-// Expected receipt digest is an optimistic lock against stale/replayed requests.
-export async function composeSite({
-  target,
-  tag,
-  sha,
-  expectedState,
-  acceptedCandidate,
-  source,
-  output,
-  fetcher = fetchSite,
+// Shared transition checks for the request, tag and deployment boundaries.
+// The Tester attests private case evidence; the public list must cover the
+// exact independently resolved included PRs. Automated checks still run.
+export function validateTransition(
+  {
+    target,
+    tag,
+    sha,
+    acceptedCandidate,
+    includedPrs,
+    acceptedPrs,
+    evidenceSha256,
+    requestId,
+  },
+  state,
   legacyReceipt = baseline,
-}) {
+) {
   if (
     !["bootstrap", "test", "prod"].includes(target) ||
     !shaPattern.test(sha) ||
-    !(target === "test" ? candidate : stable).test(tag)
+    !(target === "test" ? candidate : stable).test(tag) ||
+    !validRequestId(requestId)
   )
-    throw new Error("Invalid target, tag or SHA");
-  const bytes = await fetcher("deployment.json", true);
-  const state = bytes
-    ? validateState(JSON.parse(bytes.toString("utf8")))
-    : null;
-  if (expectedState !== (bytes ? digest(bytes) : "legacy-v0.4.4"))
-    throw new Error("Deployment state changed; request fresh approval");
+    throw new Error("Invalid target, tag, SHA or request");
+  const covered = canonicalPrs(includedPrs, target === "bootstrap");
+  const accepted = canonicalPrs(acceptedPrs, true);
   if (target === "bootstrap") {
     const rebuiltApproval = "ROUTING-ONLY@" + legacyReceipt.patchedWorker;
     const snapshotApproval =
@@ -199,13 +245,108 @@ export async function composeSite({
       state ||
       tag !== legacyReceipt.tag ||
       sha !== legacyReceipt.sha ||
+      covered.length ||
+      accepted.length ||
+      evidenceSha256 ||
       ![rebuiltApproval, snapshotApproval].includes(acceptedCandidate)
     )
       throw new Error(
         "Bootstrap requires explicit approval of the exact legacy worker patch",
       );
+    return "deploy";
+  }
+  if (!state)
+    throw new Error(
+      "Routing bootstrap has not completed; no candidate may be published",
+    );
+  const previous = state[target];
+  if (previous?.tag === tag && previous.sha === sha) return "noop";
+  if (target === "test") {
+    if (
+      acceptedCandidate !== "ISOLATED-CONTEXT" ||
+      accepted.length ||
+      evidenceSha256
+    )
+      throw new Error(
+        "Candidate release requires confirmed isolated-client rollout",
+      );
+    if (
+      compare(tag, state.prod.tag) <= 0 ||
+      (state.test && compare(tag, state.test.tag) <= 0)
+    )
+      throw new Error("Stale candidate");
+  } else {
+    if (
+      !state.test ||
+      state.test.sha !== sha ||
+      state.test.tag.split("-rc.")[0] !== tag ||
+      acceptedCandidate !== state.test.tag + "@" + sha ||
+      compare(tag, state.prod.tag) <= 0 ||
+      !evidenceHash.test(evidenceSha256) ||
+      !samePrs(covered, state.test.includedPrs) ||
+      !samePrs(covered, accepted)
+    )
+      throw new Error(
+        "Production requires newer exact candidate and passing coverage of every included PR",
+      );
+  }
+  return "deploy";
+}
+
+// Compose complete Pages site. No command in this module deploys or tags.
+// Expected receipt digest is an optimistic lock against stale/replayed requests.
+export async function composeSite({
+  target,
+  tag,
+  sha,
+  expectedState,
+  acceptedCandidate,
+  includedPrs,
+  acceptedPrs,
+  evidenceSha256,
+  requestId,
+  source,
+  output,
+  fetcher = fetchSite,
+  legacyReceipt = baseline,
+}) {
+  const bytes = await fetcher("deployment.json", true);
+  const state = bytes
+    ? validateState(JSON.parse(bytes.toString("utf8")))
+    : null;
+  if (expectedState !== (bytes ? digest(bytes) : "legacy-v0.4.4"))
+    throw new Error(
+      "Deployment state changed; request fresh release operation",
+    );
+  const decision = validateTransition(
+    {
+      target,
+      tag,
+      sha,
+      acceptedCandidate,
+      includedPrs,
+      acceptedPrs,
+      evidenceSha256,
+      requestId,
+    },
+    state,
+    legacyReceipt,
+  );
+  if (decision === "noop") return false;
+  if (target === "bootstrap") {
+    const rebuiltApproval = "ROUTING-ONLY@" + legacyReceipt.patchedWorker;
     const files = legacyReceipt.files;
-    validateRelease({ tag, sha, routing: "scoped-v1", files }, "prod");
+    validateRelease(
+      {
+        tag,
+        sha,
+        routing: "scoped-v1",
+        bootstrap: true,
+        releaseRequest: requestId,
+        files,
+      },
+      "prod",
+    );
     if (acceptedCandidate === rebuiltApproval) {
       const rebuilt = await inventory(source);
       if (
@@ -243,6 +384,7 @@ export async function composeSite({
             sha,
             routing: "scoped-v1",
             bootstrap: true,
+            releaseRequest: requestId,
             files: patchedFiles,
           },
           test: null,
@@ -253,43 +395,23 @@ export async function composeSite({
     );
     return true;
   }
-  if (!state)
-    throw new Error(
-      "Routing bootstrap has not completed; no candidate may be published",
-    );
-  const previous = state[target];
-  if (previous?.tag === tag && previous.sha === sha) {
-    // An identical request must not publish again.
-    return false;
-  }
-  if (target === "test") {
-    if (acceptedCandidate !== "ISOLATED-CONTEXT")
-      throw new Error(
-        "Candidate release requires explicit isolated-client rollout acknowledgement",
-      );
-    if (
-      compare(tag, state.prod.tag) <= 0 ||
-      (state.test && compare(tag, state.test.tag) <= 0)
-    )
-      throw new Error("Stale candidate");
-  } else {
-    if (
-      !state.test ||
-      state.test.sha !== sha ||
-      state.test.tag.split("-rc.")[0] !== tag ||
-      acceptedCandidate !== state.test.tag + "@" + sha ||
-      compare(tag, state.prod.tag) <= 0
-    )
-      throw new Error(
-        "Production requires exact accepted candidate and a newer stable tag",
-      );
-  }
   const next = validateRelease(
     {
       tag,
       sha,
       routing: "scoped-v1",
-      ...(target === "test" ? { context: "isolated" } : {}),
+      releaseRequest: requestId,
+      includedPrs: canonicalPrs(includedPrs),
+      ...(target === "test"
+        ? { context: "isolated" }
+        : {
+            acceptance: {
+              candidateTag: state.test.tag,
+              candidateSha: sha,
+              prs: canonicalPrs(acceptedPrs),
+              evidenceSha256,
+            },
+          }),
       files: await inventory(source),
     },
     target,
@@ -318,15 +440,11 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === new URL(import.meta.url).pathname
 ) {
-  const [target, tag, sha, expectedState, acceptedCandidate, source, output] =
-    process.argv.slice(2);
-  if (!output) throw new Error("Missing deployment inputs");
+  const [request, source, output] = process.argv.slice(2);
+  if (!request || !source || !output)
+    throw new Error("Missing deployment inputs");
   const deploy = await composeSite({
-    target,
-    tag,
-    sha,
-    expectedState,
-    acceptedCandidate,
+    ...JSON.parse(request),
     source: resolve(source),
     output: resolve(output),
   });

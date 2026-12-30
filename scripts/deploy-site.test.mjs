@@ -21,6 +21,12 @@ const hash = (value) => createHash("sha256").update(value).digest("hex");
 const legacy = String.raw`a.cleanupOutdatedCaches(),a.registerRoute({allowlist:[/^\/task-app\//]})`;
 const legacySha = "93e79fe8ca75c37fda68f85f7bfe8cf118faf6fd";
 const revision = "a".repeat(40);
+const bootstrapRequest = {
+  includedPrs: [],
+  acceptedPrs: [],
+  evidenceSha256: "",
+  requestId: 101,
+};
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "task-app-deployment-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -65,6 +71,7 @@ test("legacy routing bootstrap changes only the worker and rejects unknown patte
   const output = join(root, "bootstrap");
   await rejects(
     composeSite({
+      ...bootstrapRequest,
       target: "bootstrap",
       tag: "v0.4.4",
       sha: legacySha,
@@ -78,6 +85,7 @@ test("legacy routing bootstrap changes only the worker and rejects unknown patte
   );
   equal(
     await composeSite({
+      ...bootstrapRequest,
       target: "bootstrap",
       tag: "v0.4.4",
       sha: legacySha,
@@ -100,6 +108,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   const source = await create("legacy");
   const boot = join(root, "boot");
   await composeSite({
+    ...bootstrapRequest,
     target: "bootstrap",
     tag: "v0.4.4",
     sha: legacySha,
@@ -119,6 +128,10 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   const testOutput = join(root, "candidate-output");
   const args = {
     target: "test",
+    includedPrs: [13, 14],
+    acceptedPrs: [],
+    evidenceSha256: "",
+    requestId: 102,
     tag: "v0.5.0-rc.1",
     sha: revision,
     expectedState: stateHash,
@@ -155,6 +168,10 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   );
   const prodArgs = {
     target: "prod",
+    includedPrs: [13, 14],
+    acceptedPrs: [13, 14],
+    evidenceSha256: "c".repeat(64),
+    requestId: 103,
     tag: "v0.5.0",
     sha: revision,
     expectedState: newState,
@@ -165,6 +182,13 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   };
   await rejects(composeSite({ ...prodArgs, acceptedCandidate: "" }));
   await rejects(composeSite({ ...prodArgs, sha: "b".repeat(40) }));
+  await rejects(composeSite({ ...prodArgs, acceptedPrs: [13] }));
+  await rejects(composeSite({ ...prodArgs, acceptedPrs: [13, 14, 15] }));
+  await rejects(composeSite({ ...prodArgs, acceptedPrs: [13, 13] }));
+  await rejects(
+    composeSite({ ...prodArgs, includedPrs: [13], acceptedPrs: [13] }),
+  );
+  await rejects(composeSite({ ...prodArgs, evidenceSha256: "" }));
   const different = await create(
     "different",
     "new prod worker",
@@ -182,6 +206,8 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     await readFile(join(prodArgs.output, "deployment.json")),
   );
   equal(promoted.prod.sha, revision);
+  deepEqual(promoted.prod.acceptance.prs, [13, 14]);
+  equal(promoted.prod.acceptance.evidenceSha256, "c".repeat(64));
   const promotedDigest = hash(
     await readFile(join(prodArgs.output, "deployment.json")),
   );
@@ -198,6 +224,7 @@ test("explicit snapshot fallback needs pinned bytes and exact patch approval", a
   const { root, create, fetcher, legacyReceipt } = await fixture(t);
   const live = await create("legacy");
   const args = {
+    ...bootstrapRequest,
     target: "bootstrap",
     tag: "v0.4.4",
     sha: legacySha,
