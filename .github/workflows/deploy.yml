@@ -20,7 +20,7 @@ on:
         type: string
         required: true
       accepted_candidate:
-        description: For prod use candidate tag@SHA; bootstrap requires exact routing patch approval; leave empty for test
+        description: For prod use candidate tag@SHA; bootstrap requires exact routing patch approval; test requires ISOLATED-CONTEXT
         type: string
         required: false
 
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -74,6 +74,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: source/package-lock.json
+      - name: Guard cutover against historical release reruns
+        run: node control/scripts/deployment-guard.mjs
       - name: Verify selected revision
         if: ${{ inputs.target != 'bootstrap' || !startsWith(inputs.accepted_candidate, 'ROUTING-ONLY-SNAPSHOT@') }}
         working-directory: source
@@ -121,22 +123,53 @@ jobs:
           EXPECTED: ${{ inputs.expected_state }}
           ACCEPTED: ${{ inputs.accepted_candidate }}
         run: node control/scripts/deploy-site.mjs "$TARGET" "$TAG" "$REVISION" "$EXPECTED" "$ACCEPTED" environment pages
+      - name: Smoke-test the exact composed Pages site before upload
+        if: steps.compose.outputs.deploy == 'true'
+        working-directory: control
+        env:
+          SITE_DIR: ../pages
+          DEPLOYMENT_SMOKE: "1"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          npx playwright test tests/deployment-smoke.spec.ts
       - if: steps.compose.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: pages
   pages:
-    if: needs.prepare.outputs.deploy == 'true'
+    if: needs.prepare.outputs.deploy == 'true' && github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Recheck exact tag, cutover protection and unchanged live state
+        env:
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ inputs.revision }}
+          EXPECTED: ${{ inputs.expected_state }}
+        run: |
+          set -euo pipefail
+          resolved=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
+          if [[ -z "$resolved" ]]; then
+            resolved=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          fi
+          [[ "$resolved" == "$REVISION" ]]
+          node scripts/deployment-guard.mjs "$EXPECTED"
       - name: Deploy verified composed site
         id: deployment
         uses: actions/deploy-pages@v5

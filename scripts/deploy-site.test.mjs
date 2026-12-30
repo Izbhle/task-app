@@ -11,7 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { composeSite, patchLegacyWorker } from "./deploy-site.mjs";
+import {
+  assertLiveState,
+  composeSite,
+  patchLegacyWorker,
+} from "./deploy-site.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const legacy = String.raw`a.cleanupOutdatedCaches(),a.registerRoute({allowlist:[/^\/task-app\//]})`;
@@ -118,12 +122,13 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     tag: "v0.5.0-rc.1",
     sha: revision,
     expectedState: stateHash,
-    acceptedCandidate: "",
+    acceptedCandidate: "ISOLATED-CONTEXT",
     source: candidate,
     output: testOutput,
     fetcher: fetcher(boot),
   };
   await rejects(composeSite({ ...args, expectedState: "wrong" }));
+  await rejects(composeSite({ ...args, acceptedCandidate: "" }));
   equal(await composeSite(args), true);
   const receipt = JSON.parse(
     await readFile(join(testOutput, "deployment.json")),
@@ -177,6 +182,16 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     await readFile(join(prodArgs.output, "deployment.json")),
   );
   equal(promoted.prod.sha, revision);
+  const promotedDigest = hash(
+    await readFile(join(prodArgs.output, "deployment.json")),
+  );
+  await assertLiveState(promotedDigest, fetcher(prodArgs.output));
+  await rejects(assertLiveState(newState, fetcher(prodArgs.output)));
+  await writeFile(
+    join(prodArgs.output, "test/assets/app.js"),
+    "unexpected change",
+  );
+  await rejects(assertLiveState(promotedDigest, fetcher(prodArgs.output)));
 });
 
 test("explicit snapshot fallback needs pinned bytes and exact patch approval", async (t) => {

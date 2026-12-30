@@ -39,6 +39,7 @@ function validateRelease(record, environment) {
     !(environment === "prod" ? stable : candidate).test(record.tag) ||
     !shaPattern.test(record.sha) ||
     record.routing !== "scoped-v1" ||
+    (environment === "test" && record.context !== "isolated") ||
     !record.files ||
     typeof record.files !== "object" ||
     Array.isArray(record.files)
@@ -114,6 +115,32 @@ async function restoreRelease(record, name, output, fetcher) {
     await writeFile(target, bytes);
   }
 }
+// Recheck actual live state and served files in the publishing job, after
+// approval waits and immediately before the final deploy step.
+export async function assertLiveState(expectedState, fetcher = fetchSite) {
+  const bytes = await fetcher("deployment.json", true);
+  if (expectedState !== (bytes ? digest(bytes) : "legacy-v0.4.4"))
+    throw new Error("Live deployment changed before publication");
+  const state = bytes
+    ? validateState(JSON.parse(bytes.toString("utf8")))
+    : { prod: baseline, test: null };
+  for (const [environment, record] of [
+    ["prod", state.prod],
+    ["test", state.test],
+  ]) {
+    if (!record) continue;
+    for (const [file, hash] of Object.entries(record.files)) {
+      const current = await fetcher(
+        (environment === "test" ? "test/" : "") + file,
+      );
+      if (!current || digest(current) !== hash)
+        throw new Error(
+          "Live output changed before publication: " + environment + "/" + file,
+        );
+    }
+  }
+}
+
 function verifyApplicationAssets(candidateRecord, productionRecord) {
   const files = (record) =>
     Object.fromEntries(
@@ -236,8 +263,10 @@ export async function composeSite({
     return false;
   }
   if (target === "test") {
-    if (acceptedCandidate)
-      throw new Error("No production acceptance on a test deploy");
+    if (acceptedCandidate !== "ISOLATED-CONTEXT")
+      throw new Error(
+        "Candidate release requires explicit isolated-client rollout acknowledgement",
+      );
     if (
       compare(tag, state.prod.tag) <= 0 ||
       (state.test && compare(tag, state.test.tag) <= 0)
@@ -256,7 +285,13 @@ export async function composeSite({
       );
   }
   const next = validateRelease(
-    { tag, sha, routing: "scoped-v1", files: await inventory(source) },
+    {
+      tag,
+      sha,
+      routing: "scoped-v1",
+      ...(target === "test" ? { context: "isolated" } : {}),
+      files: await inventory(source),
+    },
     target,
   );
   await mkdir(output);
