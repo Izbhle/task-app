@@ -319,8 +319,8 @@ export async function verifyReleaseRequest(
   const current = await get("/issues/comments/" + event.comment.id);
   authorizeComment(event, current);
   const request = parseRequest(event.comment.body);
-  await cutover();
   const state = await readState(request.expectedState);
+  await cutover(state, request);
   const { sha, tag, target, operation } = request;
   if (target !== "bootstrap" && !state)
     throw new Error("Routing bootstrap has not completed");

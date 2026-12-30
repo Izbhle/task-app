@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import {
   assertLiveState,
+  legacyCutoverMarker,
   composeSite,
   patchLegacyWorker,
 } from "./deploy-site.mjs";
@@ -99,6 +100,10 @@ test("legacy routing bootstrap changes only the worker and rejects unknown patte
     true,
   );
   equal(await readFile(join(output, "index.html"), "utf8"), "legacy");
+  deepEqual(
+    JSON.parse(await readFile(join(output, "deployment.json"))).cutover,
+    legacyCutoverMarker,
+  );
   match(await readFile(join(output, "sw.js"), "utf8"), /index/);
   throws(() => patchLegacyWorker("changed"));
   equal((await readdir(output)).includes("test"), false);
@@ -146,6 +151,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   const receipt = JSON.parse(
     await readFile(join(testOutput, "deployment.json")),
   );
+  deepEqual(receipt.cutover, legacyCutoverMarker);
   for (const path of Object.keys(receipt.prod.files))
     deepEqual(
       await readFile(join(testOutput, path)),
@@ -218,6 +224,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     await readFile(join(prodArgs.output, "deployment.json")),
   );
   equal(promoted.prod.sha, revision);
+  deepEqual(promoted.cutover, legacyCutoverMarker);
   deepEqual(promoted.prod.acceptance.prs, [13, 14]);
   equal(promoted.prod.acceptance.evidenceSha256, "c".repeat(64));
   const promotedDigest = hash(

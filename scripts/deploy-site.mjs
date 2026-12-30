@@ -4,11 +4,21 @@ import { join, resolve, dirname } from "node:path";
 
 const site = "https://izbhle.github.io/task-app/";
 import baseline from "./legacy-v0.4.4.json" with { type: "json" };
+import legacyWindow from "./legacy-cutover-window.json" with { type: "json" };
 const stable = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 const candidate =
   /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.([1-9][0-9]*)$/;
 const shaPattern = /^[a-f0-9]{40}$/;
 const digest = (data) => createHash("sha256").update(data).digest("hex");
+// Audit the one-time accepted historical rerun window in the pinned bootstrap
+// receipt. Subsequent ordinary deployments preserve it; it never grants an
+// exception after the expiry or on a changed historical inventory.
+export const legacyCutoverMarker = {
+  baselineSha: legacyWindow.baseline.sha,
+  expiresAt: legacyWindow.expiresAt,
+  snapshotSha256: digest(JSON.stringify(legacyWindow)),
+};
+
 const safePath = (path) =>
   /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$/.test(
     path,
@@ -385,6 +395,7 @@ export async function composeSite({
       JSON.stringify(
         {
           schema: 1,
+          cutover: legacyCutoverMarker,
           prod: {
             tag,
             sha,
