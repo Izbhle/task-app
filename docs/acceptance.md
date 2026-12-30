@@ -32,3 +32,7 @@ The native task picker scenarios in `tests/date-reset.spec.ts` cover saved start
 The offline language scenario also checks the running app version in both languages after a cold start (T18). Its expected value comes from the same verified release tag as the build when the release workflow runs.
 
 The offline completion scenario in `tests/app.spec.ts` checks the open square and checked square on task cards and the checked square on the archive tab (T10, T19).
+
+## Environment-aware testing (proposed)
+
+T01, T17, T18, T19 and T20: environment configuration and persistence tests verify the fixed production IDs, invalid/foreign/path-mismatched config rejection, separate storage and migration, cross-environment backup rejection and same-origin coexistence. Browser scenarios check TEST identity and RC version, manifest and icons, identical application bundle, distinct worker scopes and caches, independent tasks and language after offline cold start. Deployment dry-run tests verify strict receipt/legacy patch validation, exact pinned snapshot fallback, untouched stable files during test composition, stale state rejection, candidate acceptance and byte-identical application assets at promotion. Actual iPhone and live deployment remain unverified. The first legacy worker navigation hazard and local routing patch activation were reproduced with the rebuilt v0.4.4 artifact; there is no authorized live bootstrap yet.

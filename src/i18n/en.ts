@@ -19,6 +19,7 @@ export const en = {
   undo: "Undo",
   close: "Close",
   changeNotSaved: "Change not saved",
+  testDataOnly: "Use synthetic test data only.",
   backupRestored: "Backup restored",
   nextTask: "Next task",
   newTask: "New task",

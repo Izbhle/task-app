@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { store, type Snapshot, type Change } from "../data/store";
+import { type Snapshot, type Change } from "../data/store";
+import { useEnvironment } from "./EnvironmentProvider";
 import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
@@ -18,6 +19,7 @@ export function useFormSave(save: Save) {
   return submit;
 }
 export function useWorkspace() {
+  const { store } = useEnvironment();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState<TextKey | null>(null);
@@ -44,7 +46,7 @@ export function useWorkspace() {
     } catch {
       setError("storageUnavailable");
     }
-  }, []);
+  }, [store]);
   const save: Save = async (change, message, undoable = false, undoGroup) => {
     if (!snapshot || busy.current) return false;
     busy.current = true;

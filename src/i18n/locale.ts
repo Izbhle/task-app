@@ -8,7 +8,6 @@ export const languages = {
 };
 export type Language = keyof typeof languages;
 export const defaultLanguage: Language = "de";
-export const languageKey = "izbhle-task-app.language";
 
 export function isLanguage(value: unknown): value is Language {
   return value === "de" || value === "en";

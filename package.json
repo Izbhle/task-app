@@ -8,13 +8,14 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "test": "TZ=Europe/Berlin vitest run src",
+    "build": "npm run build:bundle && node scripts/package-site.mjs local",
+    "preview": "node scripts/serve-site.mjs",
+    "test": "TZ=Europe/Berlin vitest run src && node --test scripts/*.test.mjs",
     "e2e": "playwright test",
     "format": "prettier --write .",
     "check": "prettier --check . && npm run lint && npm test && npm run build",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "build:bundle": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -44,6 +45,7 @@
     "typescript-eslint": "^8.77.0",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^1.3.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "workbox-build": "7.4.1"
   }
 }

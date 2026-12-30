@@ -1,0 +1,142 @@
+name: Deploy verified environment
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment (bootstrap changes legacy routing only)
+        type: choice
+        options: [bootstrap, test, prod]
+        required: true
+      tag:
+        description: Exact immutable release tag
+        type: string
+        required: true
+      revision:
+        description: Exact verified commit SHA
+        type: string
+        required: true
+      expected_state:
+        description: SHA256 of current deployment.json, or legacy-v0.4.4 for bootstrap
+        type: string
+        required: true
+      accepted_candidate:
+        description: For prod use candidate tag@SHA; bootstrap requires exact routing patch approval; leave empty for test
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      deploy: ${{ steps.compose.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: control
+      - name: Resolve exact tag from trusted repository
+        id: revision
+        working-directory: control
+        env:
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$TARGET" == test ]]; then
+            [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$ ]]
+          elif [[ "$TARGET" == prod || "$TARGET" == bootstrap ]]; then
+            [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          else
+            exit 1
+          fi
+          [[ "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" == "$REVISION" ]]
+          git merge-base --is-ancestor "$REVISION" origin/main
+          echo "sha=$REVISION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.revision.outputs.sha }}
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Verify selected revision
+        if: ${{ inputs.target != 'bootstrap' || !startsWith(inputs.accepted_candidate, 'ROUTING-ONLY-SNAPSHOT@') }}
+        working-directory: source
+        env:
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          npm ci
+          if [[ "$TARGET" == bootstrap ]]; then
+            export VITE_APP_VERSION="$TAG"
+          fi
+          npm run check
+          npx playwright install --with-deps chromium webkit
+          npm run e2e
+      - name: Package target using the selected revision's shared bundle
+        if: ${{ inputs.target != 'bootstrap' || !startsWith(inputs.accepted_candidate, 'ROUTING-ONLY-SNAPSHOT@') }}
+        working-directory: source
+        env:
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$TARGET" == bootstrap ]]; then
+            cp -R dist ../environment
+          else
+            node scripts/package-site.mjs package "$TARGET" "$TAG" bundle ../environment
+          fi
+      - name: Recheck remote tag before composing
+        working-directory: control
+        env:
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ steps.revision.outputs.sha }}
+        run: |
+          set -euo pipefail
+          resolved=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
+          if [[ -z "$resolved" ]]; then
+            resolved=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          fi
+          [[ "$resolved" == "$REVISION" ]]
+      - name: Compose deployment and validate current state
+        id: compose
+        env:
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ steps.revision.outputs.sha }}
+          EXPECTED: ${{ inputs.expected_state }}
+          ACCEPTED: ${{ inputs.accepted_candidate }}
+        run: node control/scripts/deploy-site.mjs "$TARGET" "$TAG" "$REVISION" "$EXPECTED" "$ACCEPTED" environment pages
+      - if: steps.compose.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages
+  pages:
+    if: needs.prepare.outputs.deploy == 'true'
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified composed site
+        id: deployment
+        uses: actions/deploy-pages@v5

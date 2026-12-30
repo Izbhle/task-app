@@ -163,3 +163,22 @@ it("upgrades v2 storage and backup to single units, rejecting invalid v3 progres
     ).toThrow();
   }
 });
+
+it("migrates only the chosen test environment and leaves production untouched", async () => {
+  const { environments } = await import("../environment");
+  const prod = createStore(() => now, environments.prod.dbName);
+  const production = await prod.transact(undefined, (s) => {
+    s.goals.push({
+      ...newGoal(crypto.randomUUID(), now, "daily"),
+      title: "Production fixture",
+    });
+  });
+  await seed(environments.test.dbName, data);
+  const test = createStore(() => now, environments.test.dbName);
+  const migrated = await test.transact();
+  expect(migrated.snapshot.version).toBe(9);
+  expect(migrated.snapshot.data.goals[0].title).toBe("Lesen");
+  expect((await prod.transact()).snapshot).toEqual(production.snapshot);
+  test.close();
+  prod.close();
+});

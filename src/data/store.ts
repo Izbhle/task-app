@@ -1,4 +1,5 @@
 import { migrateV1, migrateV2 } from "./migrate";
+import { environments, type BackupFormat } from "../environment";
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import { schema, empty, type State } from "../domain/model";
@@ -48,7 +49,7 @@ function inverse(before: State, after: State): Change {
 
 export function createStore(
   clock: () => number = Date.now,
-  dbName = "izbhle-task-app",
+  dbName: string = environments.prod.dbName,
 ) {
   const db = new Dexie(dbName);
   db.version(1).stores({ workspace: "id" });
@@ -97,28 +98,33 @@ export function createStore(
   }
   return { transact, close: () => db.close() };
 }
-export const store = createStore();
-const backup = z.strictObject({
-  format: z.literal("izbhle-task-app"),
-  version: z.literal(3),
-  exportedAt: z.iso.datetime(),
-  data: schema,
-});
-const readableBackup = z.discriminatedUnion("version", [
-  backup,
-  backup.extend({
-    version: z.literal(2),
-    data: z.unknown().transform(migrateV2),
-  }),
-  backup.extend({
-    version: z.literal(1),
-    data: z.unknown().transform(migrateV1).transform(migrateV2),
-  }),
-]);
-export function serialize(data: State, now: number) {
+const backup = (format: BackupFormat) =>
+  z.strictObject({
+    format: z.literal(format),
+    version: z.literal(3),
+    exportedAt: z.iso.datetime(),
+    data: schema,
+  });
+const readableBackup = (format: BackupFormat) =>
+  z.discriminatedUnion("version", [
+    backup(format),
+    backup(format).extend({
+      version: z.literal(2),
+      data: z.unknown().transform(migrateV2),
+    }),
+    backup(format).extend({
+      version: z.literal(1),
+      data: z.unknown().transform(migrateV1).transform(migrateV2),
+    }),
+  ]);
+export function serialize(
+  data: State,
+  now: number,
+  format: BackupFormat = environments.prod.backupFormat,
+) {
   return JSON.stringify(
-    backup.parse({
-      format: "izbhle-task-app",
+    backup(format).parse({
+      format,
       version: 3,
       exportedAt: new Date(now).toISOString(),
       data,
@@ -127,9 +133,12 @@ export function serialize(data: State, now: number) {
     2,
   );
 }
-export function parseBackup(text: string) {
+export function parseBackup(
+  text: string,
+  format: BackupFormat = environments.prod.backupFormat,
+) {
   try {
-    return readableBackup.parse(JSON.parse(text)).data;
+    return readableBackup(format).parse(JSON.parse(text)).data;
   } catch {
     throw new RuleError("invalidBackup");
   }
