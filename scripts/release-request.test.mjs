@@ -68,11 +68,16 @@ function fixture({
   event = eventFor(),
   badCheck = false,
   nonMerge = false,
+  rollback = false,
 } = {}) {
   const calls = [];
   const runGit = (...args) => {
     if (args[0] === "rev-parse") return args[2].split("^{commit}")[0];
-    if (args[0] === "merge-base") return "";
+    if (args[0] === "merge-base") {
+      if (rollback && args[2] === state.test?.sha)
+        throw new Error("Not a descendant of retained candidate");
+      return "";
+    }
     if (args[0] === "ls-remote") {
       if (!tagged) return "";
       return tagged + "\t" + args[3] + "^{}";
@@ -106,6 +111,12 @@ function fixture({
         head_sha: sha,
         head_repository: { full_name: repository },
         head_branch: event === "push" ? "main" : "feature",
+        display_title:
+          event === "push"
+            ? "Check main @ " + sha
+            : "Check PR #" + (sha === head1 ? 13 : 14) + " into main @ " + sha,
+        pull_requests: [],
+
         status: "completed",
         conclusion: "success",
       };
@@ -189,7 +200,7 @@ test("independently resolves every exact merge and latest passing PR/main checks
     includedPullRequests(base, merge2, fixture({ nonMerge: true })),
   );
   await rejects(
-    verifyCheck(head1, "pull_request", fixture({ badCheck: true }).get),
+    verifyCheck(head1, "pull_request", fixture({ badCheck: true }).get, 13),
   );
   await rejects(verifyReleaseRequest(event, fixture({ event, tagged: head1 })));
   await rejects(verifyReleaseRequest(event, fixture({ event, tagged: null })));
@@ -254,4 +265,101 @@ test("explicit tag creation never deploys, reconciles existing tag and never mov
     createImmutableTag({ ...request, operation: "deploy" }, { runGit, api }),
   );
   equal(calls.length, 2);
+});
+
+test("a green different PR sharing the SHA cannot mask actual PR failure", async () => {
+  const baseRun = {
+    id: 1,
+    path: ".github/workflows/check.yml",
+    event: "pull_request",
+    head_sha: head1,
+    head_repository: { full_name: repository },
+    status: "completed",
+    conclusion: "success",
+    display_title: "Check PR #13 into main @ " + head1,
+    pull_requests: [],
+  };
+  const foreign = {
+    ...baseRun,
+    id: 2,
+    display_title: "Check PR #99 into other @ " + head1,
+  };
+  const pending = { ...baseRun, status: "queued", conclusion: null };
+  await rejects(
+    verifyCheck(
+      head1,
+      "pull_request",
+      async () => ({ workflow_runs: [foreign, pending, baseRun] }),
+      13,
+    ),
+  );
+  equal(
+    await verifyCheck(
+      head1,
+      "pull_request",
+      async () => ({ workflow_runs: [foreign, baseRun] }),
+      13,
+    ),
+    1,
+  );
+  await rejects(
+    verifyCheck(
+      head1,
+      "pull_request",
+      async () => ({
+        workflow_runs: [
+          { ...baseRun, display_title: "Unbound PR", pull_requests: [] },
+        ],
+      }),
+      13,
+    ),
+  );
+  await rejects(
+    verifyCheck(
+      head1,
+      "pull_request",
+      async () => ({
+        workflow_runs: [
+          {
+            ...baseRun,
+            display_title: "Legacy PR",
+            pull_requests: [
+              { number: 13, base: { ref: "main" }, head: { sha: head1 } },
+            ],
+          },
+        ],
+      }),
+      13,
+    ),
+  );
+  await rejects(
+    verifyCheck(
+      head1,
+      "pull_request",
+      async () => ({
+        workflow_runs: [
+          {
+            ...baseRun,
+            pull_requests: [
+              { number: 99, base: { ref: "other" }, head: { sha: head1 } },
+            ],
+          },
+        ],
+      }),
+      13,
+    ),
+  );
+});
+test("new candidate must descend from the retained candidate revision", async () => {
+  const event = eventFor({ ...candidateRequest, tag: "v0.5.0-rc.2" });
+  const retained = {
+    prod: { tag: "v0.4.4", sha: base },
+    test: { tag: "v0.5.0-rc.1", sha: "f".repeat(40), includedPrs: [13, 14] },
+  };
+  await rejects(
+    verifyReleaseRequest(
+      event,
+      fixture({ event, state: retained, rollback: true }),
+    ),
+  );
 });

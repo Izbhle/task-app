@@ -275,6 +275,12 @@ export function validateTransition(
       (state.test && compare(tag, state.test.tag) <= 0)
     )
       throw new Error("Stale candidate");
+    if (
+      state.test &&
+      state.test.sha !== state.prod.sha &&
+      canonicalPrs(state.test.includedPrs).some((n) => !covered.includes(n))
+    )
+      throw new Error("New candidate omits previously included PRs");
   } else {
     if (
       !state.test ||

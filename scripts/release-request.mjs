@@ -158,8 +158,37 @@ async function github(path, method = "GET", body) {
   return response.json();
 }
 
-export async function verifyCheck(sha, event, get = github) {
-  if (!shaPattern.test(sha) || !["push", "pull_request"].includes(event))
+// The API can omit workflow-run/check-suite pull_requests associations even
+// for same-repository PRs. Check's run-name explicitly binds the real event
+// number, target ref and head SHA. When associations exist corroborate them.
+// A legacy/unbound PR run is not sufficient for the new routine policy.
+function boundPullRequest(run, sha) {
+  const title = /^Check PR #([1-9][0-9]*) into ([^ ]+) @ ([a-f0-9]{40})$/.exec(
+    run.display_title ?? "",
+  );
+  if (!title) throw new Error("Check has no unambiguous PR event binding");
+  const associations = Array.isArray(run.pull_requests)
+    ? run.pull_requests
+    : [];
+  const n = Number(title[1]),
+    base = title[2];
+  if (
+    !number(n) ||
+    title[3] !== sha ||
+    (associations.length &&
+      !associations.some(
+        (p) => p.number === n && p.base?.ref === base && p.head?.sha === sha,
+      ))
+  )
+    throw new Error("Check event binding conflicts with PR association");
+  return { number: n, base };
+}
+export async function verifyCheck(sha, event, get = github, prNumber) {
+  if (
+    !shaPattern.test(sha) ||
+    !["push", "pull_request"].includes(event) ||
+    (event === "pull_request" && !number(prNumber))
+  )
     throw new Error("Invalid check reference");
   const { workflow_runs: runs } = await get(
     "/actions/runs?head_sha=" + sha + "&event=" + event + "&per_page=100",
@@ -172,9 +201,16 @@ export async function verifyCheck(sha, event, get = github) {
       r.head_repository?.full_name === repository &&
       (event !== "push" || r.head_branch === "main"),
   );
-  // GitHub returns newest runs first. Do not select an older success if the
-  // latest relevant check is pending or failed.
-  const latest = relevant?.[0];
+  // GitHub returns newest runs first. Exclude another PR sharing this SHA,
+  // then require the latest actual PR (not an older successful rerun).
+  const matching =
+    event === "pull_request"
+      ? relevant?.filter((run) => {
+          const bound = boundPullRequest(run, sha);
+          return bound.number === prNumber && bound.base === "main";
+        })
+      : relevant;
+  const latest = matching?.[0];
   if (
     !latest ||
     latest.status !== "completed" ||
@@ -196,7 +232,7 @@ async function mergedPr(numberId, get) {
     !shaPattern.test(pr.head.sha)
   )
     throw new Error("PR is not a trusted merged main PR");
-  await verifyCheck(pr.head.sha, "pull_request", get);
+  await verifyCheck(pr.head.sha, "pull_request", get, pr.number);
   return pr;
 }
 
@@ -310,6 +346,11 @@ export async function verifyReleaseRequest(
       includedPrs: existing.includedPrs ?? [],
     };
   }
+  // A new RC may extend, but not silently roll back, a retained candidate.
+  // Correcting a candidate uses a descendant revision; deliberate rollback is
+  // outside the routine release policy.
+  if (target === "test" && state?.test)
+    runGit("merge-base", "--is-ancestor", state.test.sha, sha);
   const anchor = await mergedPr(event.issue.number, get);
   runGit("merge-base", "--is-ancestor", anchor.merge_commit_sha, "origin/main");
   const includedPrs =

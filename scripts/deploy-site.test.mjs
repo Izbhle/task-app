@@ -152,6 +152,18 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
       await readFile(join(boot, path)),
     );
   const newState = hash(await readFile(join(testOutput, "deployment.json")));
+  await rejects(
+    composeSite({
+      ...args,
+      tag: "v0.5.0-rc.2",
+      sha: "d".repeat(40),
+      includedPrs: [13],
+      expectedState: newState,
+      output: join(root, "stale-candidate"),
+      fetcher: fetcher(testOutput),
+    }),
+  );
+
   equal(
     await composeSite({
       ...args,
