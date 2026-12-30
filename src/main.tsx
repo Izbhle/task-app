@@ -8,6 +8,8 @@ import {
 import { useMemo } from "react";
 import { LanguageProvider } from "./i18n/LanguageProvider";
 import { App } from "./ui/App";
+import { resolveEnvironment } from "./environment";
+import { EnvironmentProvider } from "./ui/EnvironmentProvider";
 import "./ui/style.css";
 
 function Root() {
@@ -119,4 +121,24 @@ function Root() {
     </ThemeProvider>
   );
 }
-createRoot(document.getElementById("root")!).render(<Root />);
+const meta = (name: string) =>
+  document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content ??
+  null;
+const environment = resolveEnvironment(
+  meta("task-app-environment"),
+  meta("task-app-version"),
+  window.location,
+);
+const root = createRoot(document.getElementById("root")!);
+root.render(
+  environment ? (
+    <EnvironmentProvider environment={environment}>
+      <Root />
+    </EnvironmentProvider>
+  ) : (
+    <p role="alert">
+      Ungültige App-Umgebung. Keine Daten geöffnet. / Invalid app environment.
+      No data opened.
+    </p>
+  ),
+);

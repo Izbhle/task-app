@@ -11,7 +11,8 @@ import {
   Typography,
 } from "@mui/material";
 import { Check, Plus, Settings as Gear, X } from "lucide-react";
-import { registerSW } from "virtual:pwa-register";
+import { registerScopedWorker } from "../worker";
+import { useEnvironment } from "./EnvironmentProvider";
 import { useLocale } from "../i18n/LanguageProvider";
 import { messageText } from "../i18n/locale";
 import { frequencies, periodStart } from "../domain/calendar";
@@ -35,6 +36,7 @@ function focusCard(id: string) {
   });
 }
 export function App() {
+  const { environment } = useEnvironment();
   const locale = useLocale();
   const { text, dateLabel, timeLabel, format } = locale;
   const {
@@ -58,24 +60,23 @@ export function App() {
   const [offline, setOffline] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   useEffect(() => {
-    registerSW({
-      onRegisteredSW: (_, registration) => {
-        if (registration?.active) setOffline(true);
-      },
-      onNeedRefresh: () => setUpdate(true),
-      onOfflineReady: () => setOffline(true),
-      onRegisterError: () => setError("offlineError"),
-    });
-  }, [setError]);
+    if (import.meta.env.DEV) return;
+    return registerScopedWorker(
+      environment,
+      () => setOffline(true),
+      () => setUpdate(true),
+      () => setError("offlineError"),
+    );
+  }, [environment, setError]);
   const count = data?.badge
     ? data.tasks.filter((t) => critical(t, data, now)).length
     : 0;
   useEffect(() => {
-    if (!navigator.setAppBadge) return;
+    if (environment.name === "test" || !navigator.setAppBadge) return;
     void (
       count ? navigator.setAppBadge(count) : navigator.clearAppBadge()
     ).catch(() => {});
-  }, [count]);
+  }, [count, environment.name]);
   function navigate(tab: Board) {
     select(tab);
     configure(false);
@@ -159,6 +160,11 @@ export function App() {
                   month: "long",
                 })}
           </Typography>
+          {environment.name === "test" && (
+            <Typography color="warning.main" fontWeight={800}>
+              TEST
+            </Typography>
+          )}
           <Typography variant="h1">
             {settings ? text.settings : text.board[board]}
           </Typography>

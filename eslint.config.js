@@ -5,6 +5,7 @@ export default ts.config(
   {
     ignores: [
       "dist/**",
+      "bundle/**",
       "test-results/**",
       "playwright-report/**",
       "coverage/**",

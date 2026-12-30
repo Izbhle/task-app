@@ -1,0 +1,183 @@
+name: Explicit release request
+on:
+  issue_comment:
+    types: [created]
+
+# The normal Tester uses the existing owner-authenticated PR comment connector.
+# A tag or ordinary PR/push is not a deployment request.
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+concurrency:
+  group: ${{ github.repository == 'Izbhle/task-app' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.event.issue.pull_request != null && github.event.comment.author_association == 'OWNER' && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/task-app-release') && 'pages' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.event.issue.pull_request != null && github.event.comment.author_association == 'OWNER' && github.event.comment.user.login == github.repository_owner && startsWith(github.event.comment.body, '/task-app-release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      operation: ${{ steps.request.outputs.operation }}
+      revision: ${{ steps.request.outputs.revision }}
+      request: ${{ steps.request.outputs.request }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Validate explicit request, tag, provenance, checks and current receipt
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-request.mjs verify
+
+  tag:
+    if: needs.request.outputs.operation == 'tag' && github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1
+    needs: request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Create or verify the exact immutable tag only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-request.mjs tag
+
+  prepare:
+    if: needs.request.outputs.operation == 'deploy' && github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1
+    needs: request
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      deploy: ${{ steps.compose.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: control
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.request.outputs.revision }}
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Verify selected revision
+        if: ${{ fromJSON(needs.request.outputs.request).target != 'bootstrap' || !startsWith(fromJSON(needs.request.outputs.request).acceptedCandidate, 'ROUTING-ONLY-SNAPSHOT@') }}
+        working-directory: source
+        env:
+          TARGET: ${{ fromJSON(needs.request.outputs.request).target }}
+          TAG: ${{ fromJSON(needs.request.outputs.request).tag }}
+        run: |
+          npm ci
+          if [[ "$TARGET" == bootstrap ]]; then
+            export VITE_APP_VERSION="$TAG"
+          fi
+          npm run check
+          npx playwright install --with-deps chromium webkit
+          npm run e2e
+      - name: Package target using the selected revision's shared bundle
+        if: ${{ fromJSON(needs.request.outputs.request).target != 'bootstrap' || !startsWith(fromJSON(needs.request.outputs.request).acceptedCandidate, 'ROUTING-ONLY-SNAPSHOT@') }}
+        working-directory: source
+        env:
+          TARGET: ${{ fromJSON(needs.request.outputs.request).target }}
+          TAG: ${{ fromJSON(needs.request.outputs.request).tag }}
+        run: |
+          if [[ "$TARGET" == bootstrap ]]; then
+            cp -R dist ../environment
+          else
+            node scripts/package-site.mjs package "$TARGET" "$TAG" bundle ../environment
+          fi
+      - name: Recheck original release request before composing
+        working-directory: control
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-request.mjs verify
+      - name: Compose deployment and validate current state
+        id: compose
+        env:
+          REQUEST: ${{ steps.verify.outputs.request }}
+          ORIGINAL: ${{ needs.request.outputs.request }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUEST" == "$ORIGINAL" ]]
+          node control/scripts/deploy-site.mjs "$REQUEST" environment pages
+      - name: Smoke-test the exact composed Pages site before upload
+        if: steps.compose.outputs.deploy == 'true'
+        working-directory: control
+        env:
+          SITE_DIR: ../pages
+          DEPLOYMENT_SMOKE: "1"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          npx playwright test tests/deployment-smoke.spec.ts
+      - if: steps.compose.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages
+
+  pages:
+    if: needs.request.outputs.operation == 'deploy' && needs.prepare.outputs.deploy == 'true' && github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1
+    needs: [request, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Recheck exact request, tag, cutover protection and unchanged live state
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-request.mjs verify
+      - name: Confirm unchanged validated request
+        env:
+          REQUEST: ${{ steps.verify.outputs.request }}
+          ORIGINAL: ${{ needs.request.outputs.request }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUEST" == "$ORIGINAL" ]]
+      - name: Deploy verified composed site
+        id: deployment
+        uses: actions/deploy-pages@v5

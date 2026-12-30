@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { ChevronRight, Download, Upload } from "lucide-react";
 import { type State, type Profile, type Place } from "../domain/model";
+import { useEnvironment } from "./EnvironmentProvider";
 import { useLocale } from "../i18n/LanguageProvider";
 import { isLanguage, languages, type Locale } from "../i18n/locale";
 import {
@@ -279,6 +280,7 @@ function EditContext({
 }
 
 function Backup({ data, save, reset }: Props) {
+  const { environment } = useEnvironment();
   const { text, dateLabel } = useLocale();
   const [incoming, set] = useState<{ data: State; restore: Save }>();
   const [error, setError] = useState(false);
@@ -288,12 +290,15 @@ function Backup({ data, save, reset }: Props) {
       date = "";
     const ok = await save((s, n) => {
       s.lastExport = n;
-      content = serialize(s, n);
+      content = serialize(s, n, environment.backupFormat);
       date = day(n);
     });
     if (!ok) return;
     const link = document.createElement("a");
-    link.download = "aufgaben-" + date + ".json";
+    link.download =
+      (environment.name === "test" ? "aufgaben-test-" : "aufgaben-") +
+      date +
+      ".json";
     link.href = URL.createObjectURL(
       new Blob([content], { type: "application/json" }),
     );
@@ -330,7 +335,13 @@ function Backup({ data, save, reset }: Props) {
               if (!file) return;
               setError(false);
               try {
-                set({ data: parseBackup(await file.text()), restore: save });
+                set({
+                  data: parseBackup(
+                    await file.text(),
+                    environment.backupFormat,
+                  ),
+                  restore: save,
+                });
               } catch {
                 setError(true);
               }
@@ -377,6 +388,7 @@ function Backup({ data, save, reset }: Props) {
   );
 }
 export function Settings(props: Props) {
+  const { environment } = useEnvironment();
   const { data, save } = props;
   const locale = useLocale();
   const { text, language, setLanguage } = locale;
@@ -409,10 +421,11 @@ export function Settings(props: Props) {
           ))}
         </TextField>
         <Typography color="text.secondary" variant="body2" mt={1.5}>
-          {text.appVersion(
-            import.meta.env.VITE_APP_VERSION || text.developmentBuild,
-          )}
+          {text.appVersion(environment.version || text.developmentBuild)}
         </Typography>
+        {environment.name === "test" && (
+          <Alert severity="warning">TEST · {text.testDataOnly}</Alert>
+        )}
       </Paper>
       {groups.map(({ profile, items }) => (
         <Group
@@ -474,7 +487,10 @@ export function Settings(props: Props) {
               control={
                 <Switch
                   checked={data[key]}
-                  disabled={key === "badge" && !navigator.setAppBadge}
+                  disabled={
+                    key === "badge" &&
+                    (environment.name === "test" || !navigator.setAppBadge)
+                  }
                   onChange={(_, checked) =>
                     void save((s) => {
                       s[key] = checked;

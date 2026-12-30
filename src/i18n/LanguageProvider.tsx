@@ -9,14 +9,15 @@ import {
   defaultLanguage,
   getLocale,
   isLanguage,
-  languageKey,
   type Language,
   type Locale,
 } from "./locale";
 
+import { useEnvironment } from "../ui/EnvironmentProvider";
+
 const locales = { de: getLocale("de"), en: getLocale("en") };
 
-function savedLanguage(): Language {
+function savedLanguage(languageKey: string): Language {
   try {
     const saved = localStorage.getItem(languageKey);
     if (isLanguage(saved)) return saved;
@@ -38,12 +39,15 @@ export function useLocale() {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, choose] = useState(savedLanguage);
+  const { environment } = useEnvironment();
+  const { languageKey } = environment;
+  const [language, choose] = useState(() => savedLanguage(languageKey));
   const locale = locales[language];
   useLayoutEffect(() => {
     document.documentElement.lang = language;
-    document.title = locale.text.appTitle;
-  }, [language, locale]);
+    document.title =
+      (environment.name === "test" ? "TEST · " : "") + locale.text.appTitle;
+  }, [language, locale, environment.name]);
 
   function setLanguage(next: Language) {
     choose(next);

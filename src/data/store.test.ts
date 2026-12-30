@@ -111,3 +111,38 @@ it("T15 undo restores location links, selection and rank alongside later edits",
   ]);
   db.close();
 });
+
+it("isolates environment stores and rejects cross-environment backups", async () => {
+  const { environments } = await import("../environment");
+  const prod = createStore(() => now, environments.prod.dbName);
+  const test = createStore(() => now, environments.test.dbName);
+  const production = await prod.transact(undefined, (s) =>
+    saveTicket(s, t, now),
+  );
+  expect((await test.transact()).snapshot.data.tasks).toHaveLength(0);
+  const sample = await test.transact(undefined, (s) =>
+    saveTicket(s, { ...t, title: "Synthetic sample" }, now),
+  );
+  expect((await prod.transact()).snapshot).toEqual(production.snapshot);
+  const prodBackup = serialize(
+    production.snapshot.data,
+    now,
+    environments.prod.backupFormat,
+  );
+  const testBackup = serialize(
+    sample.snapshot.data,
+    now,
+    environments.test.backupFormat,
+  );
+  expect(() =>
+    parseBackup(prodBackup, environments.test.backupFormat),
+  ).toThrow();
+  expect(() =>
+    parseBackup(testBackup, environments.prod.backupFormat),
+  ).toThrow();
+  expect(parseBackup(testBackup, environments.test.backupFormat)).toEqual(
+    sample.snapshot.data,
+  );
+  prod.close();
+  test.close();
+});

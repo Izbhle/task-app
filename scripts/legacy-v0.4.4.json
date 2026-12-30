@@ -1,0 +1,20 @@
+{
+  "tag": "v0.4.4",
+  "sha": "93e79fe8ca75c37fda68f85f7bfe8cf118faf6fd",
+  "files": {
+    "apple-touch-icon.png": "97d0dc05e897a35ff0ae1cca89ab27c9b73c8af7086617c960ffaa1562f271ad",
+    "assets/index-1jr0PSP1.css": "6c62b9f0b0c4e63106d3a321c050c5b00eadfc50f4d5752c24522a99fd820894",
+    "assets/index-Db4Em8yU.js": "6115b180baf660134ce86cc2ccc34555b3bd94fa6d1d27ea90b67a80af94367d",
+    "assets/material-Dg90MBK9.js": "3fc031fa396c23eef2dbf6adfa653ed57126ccd2d8a030c4b3167903283dfb89",
+    "assets/storage-Cpl5zUm9.js": "506aac2b48146b3e481a7c97c1f0b43a07c2ac0bf3e22ed42cae882e7c9ac31f",
+    "assets/workbox-window.prod.es5-BBnX5xw4.js": "cadd21be4a88598a4dec91a26a025df0a5790ff6baec54a884e401c3f5c95557",
+    "icon-192.png": "ade1eb6ba907b779b6ce79d6601ecb40a5a7f4fd58d438c6767df70df1f939ca",
+    "icon-512.png": "50bcd6d702664e1fbe7ca49cd9c92997f96db511d4d619445a38ab2692f717e9",
+    "index.html": "16c76060101d1b057a25f89f8365d29c2cee41be49ed470c6ce3dd0e7a11e51f",
+    "manifest.webmanifest": "75156a5e431c52650464e1c3fbd11cbfcdc3aa25f625b2f240289037a5300cea",
+    "mark.svg": "22e8c8c95457beea7f61bba6edf7898d9a0d13dbc253d1450868c8de7112d82a",
+    "sw.js": "307645fb85c93a377bde5d53d23b2780f0523a90f28228e1131bdcc9b64eed79",
+    "workbox-5f44db27.js": "66c1659102b040be8cef428c7253307d3f52aee6c3ceddf6506ef02e43a8b8bd"
+  },
+  "patchedWorker": "afe370cc2a6c5965b69e5da5b4b54f6f3fe170d8af165991983e600c909a24df"
+}

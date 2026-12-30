@@ -17,6 +17,7 @@ export const de = {
   undo: "Rückgängig",
   close: "Schließen",
   changeNotSaved: "Änderung nicht gespeichert",
+  testDataOnly: "Nur Testdaten verwenden.",
   backupRestored: "Sicherung wiederhergestellt",
   nextTask: "Nächste Aufgabe",
   newTask: "Neue Aufgabe",
