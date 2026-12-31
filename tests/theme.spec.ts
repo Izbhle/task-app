@@ -94,5 +94,36 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
       colors.line,
     );
   }
+  // A goal editor is a form even though its board tile is violet. Verify
+  // switching modes while the same editor remains open preserves ordinary
+  // input semantics instead of leaking the goal tint into the counter.
+  await page.getByText("Training", { exact: true }).click();
+  await button(page, "Wochenziel ändern").click();
+  const picker = page.getByRole("combobox", {
+    name: "Einheiten für diesen Zeitraum",
+  });
+  const adjacent = page.getByRole("textbox", {
+    name: "Wochenziel",
+    exact: true,
+  });
+  await expect(picker).toHaveValue("2");
+  await button(page, "Eine Einheit mehr").click();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const colors = expected[scheme];
+    await expect(adjacent).toHaveCSS("color", colors.text);
+    await expect(picker).toHaveCSS("color", colors.text);
+    await expect(picker).toHaveCSS(
+      "background-color",
+      await adjacent.evaluate((el) => getComputedStyle(el).backgroundColor),
+    );
+    await expect(picker.locator("option").first()).toHaveCSS(
+      "background-color",
+      colors.paper,
+    );
+    await expect(picker).toHaveValue("3");
+  }
+  await button(page, "Abbrechen").click();
+  await expect(progress).toBeVisible();
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
 });
