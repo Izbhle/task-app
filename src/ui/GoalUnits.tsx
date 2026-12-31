@@ -1,7 +1,7 @@
 import { useLocale } from "../i18n/LanguageProvider";
 import { useId } from "react";
-import { Box, IconButton, Stack, Typography } from "@mui/material";
-import { Minus, Plus, ChevronDown } from "lucide-react";
+import { Box, IconButton, Select, Stack, Typography } from "@mui/material";
+import { Minus, Plus } from "lucide-react";
 
 type PickerProps = {
   label: string;
@@ -33,80 +33,52 @@ export function UnitPicker({
       >
         {label}
       </Typography>
-      <Stack
-        direction="row"
-        alignItems="center"
-        sx={{
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: "14px",
-          p: 0.25,
-          color: "secondary.main",
-          bgcolor: "var(--violet)",
-        }}
-      >
+      <Stack direction="row" alignItems="center" gap={0.5}>
         <IconButton
-          color="inherit"
           aria-label={text.oneUnitLess}
           disabled={value <= minimum}
           onClick={() => onChange(value - 1)}
+          sx={{ flexShrink: 0 }}
         >
           <Minus size={20} />
         </IconButton>
-        <Box sx={{ position: "relative", flex: 1, minWidth: 0 }}>
-          <Box
-            component="select"
-            id={id}
-            value={value}
-            aria-describedby={id + "-hint"}
-            onChange={(event) => onChange(Number(event.target.value))}
-            sx={{
-              appearance: "none",
+        <Select
+          native
+          variant="outlined"
+          size="small"
+          id={id}
+          value={value}
+          inputProps={{ "aria-describedby": id + "-hint" }}
+          onChange={(event) => onChange(Number(event.target.value))}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            "& .MuiNativeSelect-select": {
               colorScheme: (theme) => theme.palette.mode,
-              display: "block",
-              width: "100%",
               height: 44,
-              border: 0,
-              borderRadius: "11px",
-              font: "inherit",
-              fontSize: "1.125rem",
-              fontWeight: 700,
-              color: "inherit",
-              bgcolor: "var(--violet)",
+              boxSizing: "border-box",
+              paddingBlock: 0,
+              paddingLeft: "32px",
               textAlign: "center",
               textAlignLast: "center",
-              cursor: "pointer",
               "& option": {
                 color: "text.primary",
                 bgcolor: "background.paper",
               },
-              "&:focus-visible": {
-                outline: "2px solid",
-                outlineColor: "secondary.main",
-              },
-            }}
-          >
-            {Array.from({ length: maximum - minimum + 1 }, (_, i) => (
-              <option key={i + minimum} value={i + minimum}>
-                {i + minimum}
-              </option>
-            ))}
-          </Box>
-          <ChevronDown
-            size={18}
-            style={{
-              position: "absolute",
-              right: 12,
-              top: 13,
-              pointerEvents: "none",
-            }}
-          />
-        </Box>
+            },
+          }}
+        >
+          {Array.from({ length: maximum - minimum + 1 }, (_, i) => (
+            <option key={i + minimum} value={i + minimum}>
+              {i + minimum}
+            </option>
+          ))}
+        </Select>
         <IconButton
-          color="inherit"
           aria-label={text.oneUnitMore}
           disabled={value >= maximum}
           onClick={() => onChange(value + 1)}
+          sx={{ flexShrink: 0 }}
         >
           <Plus size={20} />
         </IconButton>

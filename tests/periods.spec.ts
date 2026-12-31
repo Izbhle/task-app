@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 
 function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
@@ -131,64 +131,110 @@ test("daily reminders can be dismissed independently of monthly reminders", asyn
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`T12/T19 both goal unit pickers use the ${scheme} goal palette`, async ({
+  test(`T12/T19 both unit pickers match adjacent ${scheme} form inputs`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 320, height: 640 });
-    const dark = scheme === "dark";
-    const tint = dark ? "rgb(53, 43, 72)" : "rgb(240, 234, 251)";
-    const accent = dark ? "rgb(205, 177, 255)" : "rgb(113, 64, 176)";
-    const paper = dark ? "rgb(26, 48, 43)" : "rgb(255, 255, 255)";
-    const text = dark ? "rgb(239, 250, 245)" : "rgb(20, 55, 46)";
+    const paper = scheme === "dark" ? "rgb(26, 48, 43)" : "rgb(255, 255, 255)";
     const fewer = button(page, "Eine Einheit weniger");
     const more = button(page, "Eine Einheit mehr");
-    async function checkPalette(label: string) {
+    const css = (locator: Locator, property: string) =>
+      locator.evaluate(
+        (element, prop) => getComputedStyle(element).getPropertyValue(prop),
+        property,
+      );
+
+    async function checkPalette(label: string, adjacentLabel: string) {
       const picker = page.getByRole("combobox", { name: label });
+      const adjacent = page.getByRole("textbox", {
+        name: adjacentLabel,
+        exact: true,
+      });
+      const pickerRoot = picker.locator("..");
+      const adjacentRoot = adjacent.locator("..");
+      const pickerOutline = pickerRoot.locator("fieldset");
+      const adjacentOutline = adjacentRoot.locator("fieldset");
+      const arrow = pickerRoot.locator("svg");
       await expect(picker).toBeVisible();
+      await expect(picker).toHaveJSProperty("tagName", "SELECT");
       await expect(picker).toHaveCSS("color-scheme", scheme);
-      await expect(picker).toHaveCSS("background-color", tint);
-      await expect(picker).toHaveCSS("color", accent);
-      await expect(more.locator("..")).toHaveCSS("background-color", tint);
-      await expect(more).toHaveCSS("color", accent);
+      await expect(picker).toHaveCSS("height", "44px");
+      await expect(more).toHaveCSS("width", "44px");
+      await expect(fewer).toHaveCSS("width", "44px");
+      // The form input itself is the reference, not the goal-card accent.
+      await expect(picker).toHaveCSS("color", await css(adjacent, "color"));
+      await expect(picker).toHaveCSS(
+        "background-color",
+        await css(adjacent, "background-color"),
+      );
+      await expect(pickerRoot).toHaveCSS(
+        "background-color",
+        await css(adjacentRoot, "background-color"),
+      );
+      await expect(more).toHaveCSS("color", await css(arrow, "color"));
       await expect(picker.locator("option").first()).toHaveCSS(
         "background-color",
         paper,
       );
-      await expect(picker.locator("option").first()).toHaveCSS("color", text);
+      await expect(picker.locator("option").first()).toHaveCSS(
+        "color",
+        await css(adjacent, "color"),
+      );
       await expect(more.locator("..")).toHaveJSProperty(
         "scrollWidth",
         await more.locator("..").evaluate((el) => el.clientWidth),
       );
-      return picker;
+
+      // Compare the standard outlined field in each interaction state.
+      await more.focus();
+      await page.mouse.move(0, 0);
+      await expect(adjacentOutline).toHaveCSS("border-top-width", "1px");
+      await expect(pickerOutline).toHaveCSS(
+        "border-top-color",
+        await css(adjacentOutline, "border-top-color"),
+      );
+      await adjacent.hover();
+      const hoverColor = await css(adjacentOutline, "border-top-color");
+      await picker.hover();
+      await expect(pickerOutline).toHaveCSS("border-top-color", hoverColor);
+
+      await adjacent.focus();
+      await expect(adjacentOutline).toHaveCSS("border-top-width", "2px");
+      const focusColor = await css(adjacentOutline, "border-top-color");
+      await picker.focus();
+      await expect(picker).toBeFocused();
+      await expect(pickerOutline).toHaveCSS("border-top-width", "2px");
+      await expect(pickerOutline).toHaveCSS("border-top-color", focusColor);
+      return { picker, buttonColor: await css(arrow, "color") };
     }
 
     await button(page, "Vorsätze").click();
     await button(page, "Neuer Vorsatz").click();
     await page.getByLabel("Titel", { exact: true }).fill("Training");
-    const standard = await checkPalette("Einheiten als Standard");
+    const { picker: standard, buttonColor } = await checkPalette(
+      "Einheiten als Standard",
+      "Titel",
+    );
     await expect(fewer).toBeDisabled();
-    await expect(fewer).not.toHaveCSS("color", accent);
+    const disabledColor = await css(fewer, "color");
+    expect(disabledColor).not.toBe(buttonColor);
     await more.click();
     await expect(standard).toHaveValue("2");
-    await expect(fewer).toHaveCSS("color", accent);
+    await expect(fewer).toHaveCSS("color", buttonColor);
     await standard.selectOption("50");
     await expect(more).toBeDisabled();
-    await expect(more).not.toHaveCSS("color", accent);
+    await expect(more).toHaveCSS("color", disabledColor);
     await standard.selectOption("3");
-    await page.keyboard.press("Tab");
-    await standard.focus();
-    await expect(standard).toBeFocused();
-    await expect(standard).toHaveCSS("outline-color", accent);
-    await expect(standard).toHaveCSS("outline-width", "2px");
     await button(page, "Speichern").click();
 
     await button(page, "Aktuell").click();
     await page.getByText("Training", { exact: true }).click();
     await button(page, "Wochenziel ändern").click();
-    const current = await checkPalette("Einheiten für diesen Zeitraum");
+    const { picker: current, buttonColor: currentButtonColor } =
+      await checkPalette("Einheiten für diesen Zeitraum", "Wochenziel");
     await expect(current).toHaveValue("3");
-    await expect(fewer).toHaveCSS("color", accent);
+    await expect(fewer).toHaveCSS("color", currentButtonColor);
     await fewer.click();
     await expect(current).toHaveValue("2");
     await button(page, "Speichern").click();
