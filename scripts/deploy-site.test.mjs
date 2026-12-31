@@ -14,6 +14,9 @@ import { createHash } from "node:crypto";
 import {
   assertLiveState,
   legacyCutoverMarker,
+  firstRolloutContext,
+  firstRolloutReceipt,
+  validateTransition,
   composeSite,
   patchLegacyWorker,
 } from "./deploy-site.mjs";
@@ -103,6 +106,9 @@ test("legacy routing bootstrap changes only the worker and rejects unknown patte
   deepEqual(
     JSON.parse(await readFile(join(output, "deployment.json"))).cutover,
     legacyCutoverMarker,
+    firstRolloutContext,
+    firstRolloutReceipt,
+    validateTransition,
   );
   match(await readFile(join(output, "sw.js"), "utf8"), /index/);
   throws(() => patchLegacyWorker("changed"));
@@ -263,4 +269,49 @@ test("explicit snapshot fallback needs pinned bytes and exact patch approval", a
   equal(await composeSite(args), true);
   await writeFile(join(live, "assets/app.js"), "changed");
   await rejects(composeSite({ ...args, output: join(root, "refused") }));
+});
+
+test("first rollout context permits only pinned bootstrap, not reuse or production acceptance", () => {
+  const request = {
+    target: "test",
+    tag: "v0.5.0-rc.1",
+    sha: revision,
+    expectedState: firstRolloutReceipt,
+    acceptedCandidate: firstRolloutContext,
+    includedPrs: [13, 14],
+    acceptedPrs: [],
+    evidenceSha256: "",
+    requestId: 104,
+  };
+  const state = {
+    prod: { tag: "v0.4.4", sha: legacySha, bootstrap: true },
+    test: null,
+  };
+  equal(validateTransition(request, state), "deploy");
+  for (const bad of [
+    { ...request, expectedState: "a".repeat(64) },
+    { ...request, evidenceSha256: "a".repeat(64) },
+    { ...request, acceptedPrs: [13, 14] },
+    { ...request, target: "prod", tag: "v0.5.0" },
+  ])
+    throws(() => validateTransition(bad, state));
+  throws(() => validateTransition(request, null));
+  throws(() =>
+    validateTransition(request, {
+      ...state,
+      prod: { ...state.prod, bootstrap: false },
+    }),
+  );
+  throws(() =>
+    validateTransition(request, {
+      ...state,
+      test: { tag: request.tag, sha: request.sha },
+    }),
+  );
+  throws(() =>
+    validateTransition(request, {
+      ...state,
+      test: { tag: "v0.5.0-rc.1", sha: "b".repeat(40) },
+    }),
+  );
 });
