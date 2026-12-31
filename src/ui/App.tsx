@@ -47,7 +47,6 @@ export function App() {
     error,
     setError,
     refresh,
-    notice,
     notices,
     notify,
     dismiss,
@@ -68,10 +67,10 @@ export function App() {
       existingWorkspace !== undefined &&
       !editor &&
       !error &&
-      !notice?.undo &&
+      !notices.some((notice) => notice.undo) &&
       !whatsNew.notes,
     );
-  }, [data, existingWorkspace, editor, error, notice, whatsNew.notes]);
+  }, [data, existingWorkspace, editor, error, notices, whatsNew.notes]);
   useEffect(() => {
     if (import.meta.env.DEV) return;
     return registerScopedWorker(
@@ -194,95 +193,97 @@ export function App() {
           {settings ? <Check /> : <Gear size={23} />}
         </IconButton>
       </header>
-      {notice && (
-        <Notifications
-          notices={notices}
-          permanentUndo={data.permanentUndo}
-          save={save}
-          dismiss={dismiss}
-        />
-      )}
-      <main
-        className="frame"
-        ref={scroller}
-        key={settings ? "settings" : board}
-      >
-        {settings ? (
-          <>
-            <Settings
-              {...props}
-              showWhatsNew={whatsNew.version ? whatsNew.reopen : undefined}
-              reset={() => {
-                clear();
-                warn(false);
-                navigate("Aktuell");
-                notify("backupRestored");
-              }}
-            />
-            {offline && (
-              <Typography variant="body2" textAlign="center" mt={2}>
-                {text.offlineReady}
-              </Typography>
-            )}
-          </>
-        ) : (
-          <>
-            {active &&
-              frequencies.map((f) => {
-                const reminder = data.reminders[f];
-                if (
-                  !reminder.enabled ||
-                  (reminder.seen && reminder.seen >= periodStart(f, now)) ||
-                  !data.goals.some(
-                    (g) => g.frequency === f && g.status === "Offen",
+      <div className="board-area">
+        <main
+          className="frame"
+          ref={scroller}
+          key={settings ? "settings" : board}
+        >
+          {settings ? (
+            <>
+              <Settings
+                {...props}
+                showWhatsNew={whatsNew.version ? whatsNew.reopen : undefined}
+                reset={() => {
+                  clear();
+                  warn(false);
+                  navigate("Aktuell");
+                  notify("backupRestored");
+                }}
+              />
+              {offline && (
+                <Typography variant="body2" textAlign="center" mt={2}>
+                  {text.offlineReady}
+                </Typography>
+              )}
+            </>
+          ) : (
+            <>
+              {active &&
+                frequencies.map((f) => {
+                  const reminder = data.reminders[f];
+                  if (
+                    !reminder.enabled ||
+                    (reminder.seen && reminder.seen >= periodStart(f, now)) ||
+                    !data.goals.some(
+                      (g) => g.frequency === f && g.status === "Offen",
+                    )
                   )
-                )
-                  return null;
-                return (
-                  <Alert
-                    key={f}
-                    severity="info"
-                    sx={{ mb: 1 }}
-                    closeText={text.close}
-                    onClose={() =>
-                      save((s, n) => {
-                        s.reminders[f].seen = periodStart(f, n);
-                      })
-                    }
-                  >
-                    {text.periods[f].prompt}
+                    return null;
+                  return (
+                    <Alert
+                      key={f}
+                      severity="info"
+                      sx={{ mb: 1 }}
+                      closeText={text.close}
+                      onClose={() =>
+                        save((s, n) => {
+                          s.reminders[f].seen = periodStart(f, n);
+                        })
+                      }
+                    >
+                      {text.periods[f].prompt}
+                    </Alert>
+                  );
+                })}
+              {active &&
+                data.backupHint &&
+                now - (data.lastExport ?? data.started) >= 30 * 86400000 && (
+                  <Alert severity="info" sx={{ mb: 1 }}>
+                    {text.backupReminder}
                   </Alert>
-                );
-              })}
-            {active &&
-              data.backupHint &&
-              now - (data.lastExport ?? data.started) >= 30 * 86400000 && (
-                <Alert severity="info" sx={{ mb: 1 }}>
-                  {text.backupReminder}
+                )}
+              {active && warnings.length > 0 && (
+                <Alert
+                  severity="error"
+                  sx={{ mb: 1 }}
+                  closeText={text.close}
+                  onClose={() => warn(false)}
+                >
+                  {warnings.map((w, i) => (
+                    <div key={i}>{w}</div>
+                  ))}
                 </Alert>
               )}
-            {active && warnings.length > 0 && (
-              <Alert
-                severity="error"
-                sx={{ mb: 1 }}
-                closeText={text.close}
-                onClose={() => warn(false)}
-              >
-                {warnings.map((w, i) => (
-                  <div key={i}>{w}</div>
-                ))}
-              </Alert>
-            )}
-            <Boards
-              {...props}
-              board={board}
-              notify={notify}
-              editGoal={(goal) => edit({ type: "goal", goal })}
-              editTask={(task) => edit({ type: "task", task })}
-            />
-          </>
+              <Boards
+                {...props}
+                board={board}
+                notify={notify}
+                editGoal={(goal) => edit({ type: "goal", goal })}
+                editTask={(task) => edit({ type: "task", task })}
+              />
+            </>
+          )}
+        </main>
+        {notices.length > 0 && (
+          <Notifications
+            notices={notices}
+            permanentUndo={data.permanentUndo}
+            save={save}
+            dismiss={dismiss}
+          />
         )}
-      </main>
+      </div>
       {!settings && board !== "Abgeschlossen" && (
         <footer className="frame">
           <Button

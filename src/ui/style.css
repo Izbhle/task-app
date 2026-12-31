@@ -46,8 +46,16 @@ header {
   padding-bottom: 20px;
   gap: 8px;
 }
+.board-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 main {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 12px;

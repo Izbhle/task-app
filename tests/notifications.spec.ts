@@ -3,13 +3,14 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-async function prepareGoal(page: Page) {
+async function prepareGoal(page: Page, keepUndo = true) {
   await button(page, "Einstellungen").click();
   const permanent = page.getByRole("switch", {
     name: "Rückgängig ohne Zeitlimit",
   });
-  await permanent.click();
-  await expect(permanent).toBeChecked();
+  if (keepUndo) await permanent.click();
+  if (keepUndo) await expect(permanent).toBeChecked();
+  else await expect(permanent).not.toBeChecked();
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
@@ -30,6 +31,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       () => (document.documentElement.style.fontSize = "120%"),
     );
     await prepareGoal(page);
+    const before = (await page.getByRole("main").boundingBox())!;
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
     await button(page, "Nächste Aufgabe").click();
@@ -60,16 +62,25 @@ for (const colorScheme of ["light", "dark"] as const) {
     const b = (await second.boundingBox())!;
     const main = (await page.getByRole("main").boundingBox())!;
     expect(stack.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(stack.y + stack.height + 1);
-    expect(main.y).toBeGreaterThanOrEqual(stack.y + stack.height - 1);
+    expect(a.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
+    expect(a.y + a.height).toBeLessThanOrEqual(stack.y + stack.height + 1);
+    expect(main).toEqual(before);
+    expect(stack.y + stack.height).toBeLessThanOrEqual(
+      main.y + main.height + 1,
+    );
+    await expect(region).toHaveCSS("position", "absolute");
+    await expect(region).toHaveCSS("pointer-events", "none");
+    await expect(first).toHaveCSS("pointer-events", "auto");
+    await expect(
+      first.getByRole("button", { name: "Rückgängig" }),
+    ).toBeVisible();
     for (const row of [a, b]) {
       expect(row.x).toBeGreaterThanOrEqual(0);
       expect(row.x + row.width).toBeLessThanOrEqual(320);
     }
     await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
 
-    // Dismiss a queued informational notice without dismissing the undo.
+    // Dismiss a newer informational notice without dismissing the undo.
     await second.getByRole("button", { name: "Schließen" }).click();
     await expect(second).toHaveCount(0);
     await first.getByRole("button", { name: "Rückgängig" }).click();
@@ -114,6 +125,53 @@ test("T07 a non-undo notification still expires automatically", async ({
   await expect(region.getByRole("status")).toHaveText(
     "Keine Aufgaben mehr vorgeplant",
   );
-  await page.clock.fastForward(3100);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(3500);
+  await expect(region).toHaveCount(0);
+});
+
+test("T07 informational toasts coexist and expire from their own arrival", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
+  await page.goto("./");
+  const region = page.getByRole("region", { name: "Meldungen" });
+  const messages = region.getByRole("group", {
+    name: "Keine Aufgaben mehr vorgeplant",
+  });
+  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Aufgabe ziehen").click();
+  await expect(messages).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(1500);
+  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Aufgabe ziehen").click();
+  await expect(messages).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(1800);
+  await expect(messages).toHaveCount(1);
+  await page.clock.runFor(1800);
+  await expect(region).toHaveCount(0);
+});
+
+test("T16 older undo toast expires independently while the newer one stays actionable", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
+  await page.goto("./");
+  await prepareGoal(page, false);
+  const region = page.getByRole("region", { name: "Meldungen" });
+  const units = region.getByRole("group", { name: "Einheit abgeschlossen" });
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(units).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5000);
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(units).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5500);
+  await expect(units).toHaveCount(1);
+  await units.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
   await expect(region).toHaveCount(0);
 });
