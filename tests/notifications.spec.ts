@@ -175,3 +175,89 @@ test("T16 older undo toast expires independently while the newer one stays actio
   await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
   await expect(region).toHaveCount(0);
 });
+
+test("T19 the permanent toast leaves covered compact board controls reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./");
+  await prepareGoal(page);
+  const region = page.getByRole("region", { name: "Meldungen" });
+  await page.mouse.move(0, 0);
+  await expect(region).toHaveCount(0);
+  const main = page.getByRole("main");
+  const target = button(page, "Für diese Woche aussetzen");
+
+  // Fit this short board into the viewport with its last action just above the
+  // footer. Without an overlay the action needs no scroll to be usable.
+  for (let i = 0; i < 3; i++) {
+    await main.evaluate((element) => (element.scrollTop = 0));
+    const board = (await main.boundingBox())!;
+    const action = (await target.boundingBox())!;
+    await page.setViewportSize({
+      width: 320,
+      height: Math.round(
+        page.viewportSize()!.height +
+          action.y +
+          action.height +
+          52 -
+          (board.y + board.height),
+      ),
+    });
+  }
+  await main.evaluate((element) => (element.scrollTop = 0));
+  const before = (await main.boundingBox())!;
+  const actionBefore = (await target.boundingBox())!;
+  expect(actionBefore.y + actionBefore.height).toBeLessThan(
+    before.y + before.height,
+  );
+  expect(
+    await main.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(2);
+
+  await button(page, "Einheit abgeschlossen").click();
+  const undo = region.getByRole("button", { name: "Rückgängig" });
+  await expect(undo).toBeVisible();
+  expect(await main.boundingBox()).toEqual(before);
+  await main.evaluate((element) => (element.scrollTop = 0));
+  const overlay = (await region.boundingBox())!;
+  const covered = (await target.boundingBox())!;
+  expect(covered.y + covered.height).toBeGreaterThan(overlay.y);
+  expect(covered.y).toBeLessThan(overlay.y + overlay.height);
+
+  // Keyboard focus must reveal the otherwise-covered action. The pointer hit
+  // test proves it is actually reachable, not merely deemed visible by CSS.
+  await page.keyboard.press("Tab");
+  await target.evaluate((element) => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+    (element as HTMLElement).focus({ preventScroll: true });
+  });
+  await expect(target).toBeFocused();
+  const reachable = () =>
+    target.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(
+        document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        ),
+      );
+    });
+  await expect.poll(reachable).toBe(true);
+  await expect(undo).toBeVisible();
+
+  // A pointer/touch user can also pan the board without dismissing the toast.
+  await target.evaluate((element) => (element as HTMLElement).blur());
+  await main.evaluate((element) => (element.scrollTop = 0));
+  await page.mouse.move(before.x + before.width / 2, before.y + 12);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(reachable).toBe(true);
+  await target.click();
+  await expect(region.getByRole("group", { name: "Ausgesetzt" })).toBeVisible();
+  await expect(
+    region.getByRole("group", { name: "Einheit abgeschlossen" }),
+  ).toBeVisible();
+});

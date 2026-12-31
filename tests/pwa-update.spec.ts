@@ -300,11 +300,13 @@ test("T18 newer informational toast does not remove a pending undo update guard"
       name: "Keine Aufgaben mehr vorgeplant",
     });
     await expect(info).toBeVisible();
-    // Suspend only the newer informational toast's timeout by hovering it.
-    // The pending inverse underneath must still block safe activation.
-    await info.hover();
     site.publish();
     await resume(page);
+    // Resume can restart Snackbar's timer, so focus its dismiss button
+    // after foregrounding. Button focus is not itself an update guard.
+    // The pending inverse underneath must still block safe activation.
+    await page.mouse.move(0, 0);
+    await info.getByRole("button", { name: "Schließen" }).focus();
     await waiting(page);
     await page.waitForTimeout(3000);
     await expect(info).toBeVisible();

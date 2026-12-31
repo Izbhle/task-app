@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
   Fade,
@@ -134,18 +134,58 @@ export function Notifications({
   // Only the newest pending inverse is safe to undo; informational toasts
   // neither hide that action nor restart its independent timeout.
   const undoKey = notices.find((notice) => notice.undo)?.key;
+  const stackRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const stack = stackRef.current;
+    const area = stack?.parentElement;
+    if (!stack || !area) return;
+    // Reserve only trailing scroll range, never move existing board content.
+    // The overlay stays accessible without forcing the user to dismiss Undo.
+    const revealFocus = (target: EventTarget | null) => {
+      const main = area.querySelector("main");
+      if (
+        !(target instanceof HTMLElement) ||
+        !main?.contains(target) ||
+        !target.matches(":focus-visible")
+      )
+        return;
+      const overlap =
+        target.getBoundingClientRect().bottom -
+        stack.getBoundingClientRect().top +
+        8;
+      if (overlap > 0) main.scrollTop += overlap;
+    };
+    const measure = () => {
+      area.style.setProperty(
+        "--toast-clearance",
+        Math.ceil(stack.getBoundingClientRect().height + 8) + "px",
+      );
+      revealFocus(document.activeElement);
+    };
+    const onFocus = (event: FocusEvent) => revealFocus(event.target);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stack);
+    area.addEventListener("focusin", onFocus);
+    return () => {
+      observer.disconnect();
+      area.removeEventListener("focusin", onFocus);
+      area.style.removeProperty("--toast-clearance");
+    };
+  }, []);
   return (
     <Stack
       component="section"
+      ref={stackRef}
       aria-label={text.notifications}
       className="frame"
       gap={1}
       sx={{
         position: "absolute",
         insetInline: 0,
-        top: 0,
+        bottom: 0,
         zIndex: (theme) => theme.zIndex.modal - 1,
-        maxHeight: "min(45dvh, 100%)",
+        maxHeight: "min(45dvh, 60%)",
         overflowY: "auto",
         overscrollBehavior: "contain",
         pt: 0.5,
