@@ -146,3 +146,15 @@ it("isolates environment stores and rejects cross-environment backups", async ()
   prod.close();
   test.close();
 });
+
+it("reports whether the workspace already existed before its first transaction, including empty workspaces", async () => {
+  const db = createStore(() => now, "whats-new-existing");
+  expect((await db.transact()).hadWorkspace).toBe(false);
+  db.close();
+  const reopened = createStore(() => now, "whats-new-existing");
+  expect((await reopened.transact()).hadWorkspace).toBe(true);
+  reopened.close();
+  const independent = createStore(() => now, "whats-new-independent");
+  expect((await independent.transact()).hadWorkspace).toBe(false);
+  independent.close();
+});

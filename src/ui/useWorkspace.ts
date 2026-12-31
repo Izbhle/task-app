@@ -21,6 +21,7 @@ export function useFormSave(save: Save) {
 export function useWorkspace() {
   const { store } = useEnvironment();
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [existingWorkspace, setExistingWorkspace] = useState<boolean>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState<TextKey | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -41,6 +42,7 @@ export function useWorkspace() {
   const refresh = useCallback(async () => {
     try {
       const result = await store.transact();
+      setExistingWorkspace((previous) => previous ?? result.hadWorkspace);
       setSnapshot(result.snapshot);
       setNow(result.now);
     } catch {
@@ -92,6 +94,7 @@ export function useWorkspace() {
   const notice = notices[0];
   return {
     data,
+    existingWorkspace,
     now,
     save,
     error,

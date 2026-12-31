@@ -91,6 +91,7 @@ export function createStore(
       if (dirty) await table.put({ id: 1, ...snapshot });
       return {
         snapshot,
+        hadWorkspace: stored !== undefined,
         now,
         undo: before ? inverse(before, result) : undefined,
       };
