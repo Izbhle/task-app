@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Alert,
   Button,
@@ -28,6 +28,7 @@ import { effective } from "../domain/schedule";
 import { parseBackup, serialize, type Change } from "../data/store";
 import { Modal, Remove } from "./controls";
 import { useFormSave, type Save } from "./useWorkspace";
+import { holdUpdate } from "./updateSafety";
 
 type Props = {
   data: State;
@@ -290,7 +291,26 @@ function Backup({ data, save, reset }: Props) {
   const { text, dateLabel } = useLocale();
   const [incoming, set] = useState<{ data: State; restore: Save }>();
   const [error, setError] = useState(false);
+  const filePicker = useRef<(() => void) | undefined>(undefined);
+  const fileInput = useRef<HTMLInputElement>(null);
+  function releasePicker() {
+    filePicker.current?.();
+    filePicker.current = undefined;
+  }
+  useEffect(() => {
+    const input = fileInput.current;
+    const cancel = () => {
+      filePicker.current?.();
+      filePicker.current = undefined;
+    };
+    input?.addEventListener("cancel", cancel);
+    return () => {
+      input?.removeEventListener("cancel", cancel);
+      cancel();
+    };
+  }, []);
   async function download() {
+    const release = holdUpdate();
     setError(false);
     let content = "",
       date = "";
@@ -299,7 +319,10 @@ function Backup({ data, save, reset }: Props) {
       content = serialize(s, n, environment.backupFormat);
       date = day(n);
     });
-    if (!ok) return;
+    if (!ok) {
+      release();
+      return;
+    }
     const link = document.createElement("a");
     link.download =
       (environment.name === "test" ? "aufgaben-test-" : "aufgaben-") +
@@ -309,7 +332,10 @@ function Backup({ data, save, reset }: Props) {
       new Blob([content], { type: "application/json" }),
     );
     link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+      release();
+    }, 60000);
   }
   return (
     <Group title={text.backup}>
@@ -334,11 +360,21 @@ function Backup({ data, save, reset }: Props) {
           <input
             hidden
             type="file"
+            ref={fileInput}
             accept=".json,application/json"
+            onClick={() => {
+              releasePicker();
+              filePicker.current = holdUpdate();
+            }}
             onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (!file) return;
+              const release = holdUpdate();
+              releasePicker();
+              if (!file) {
+                release();
+                return;
+              }
               setError(false);
               try {
                 set({
@@ -350,6 +386,8 @@ function Backup({ data, save, reset }: Props) {
                 });
               } catch {
                 setError(true);
+              } finally {
+                release();
               }
             }}
           />

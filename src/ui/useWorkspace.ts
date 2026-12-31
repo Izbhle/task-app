@@ -27,6 +27,12 @@ export function useWorkspace() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const seq = useRef(0);
   const busy = useRef(false);
+  const pending = useRef(0);
+  const lastSettled = useRef(-Infinity);
+  const isBusy = useCallback(
+    () => pending.current > 0 || performance.now() - lastSettled.current < 1500,
+    [],
+  );
   const notify = useCallback(
     (text: Message, undo?: Change, undoGroup?: string) => {
       const key = ++seq.current;
@@ -40,6 +46,7 @@ export function useWorkspace() {
     [],
   );
   const refresh = useCallback(async () => {
+    pending.current++;
     try {
       const result = await store.transact();
       setExistingWorkspace((previous) => previous ?? result.hadWorkspace);
@@ -47,11 +54,15 @@ export function useWorkspace() {
       setNow(result.now);
     } catch {
       setError("storageUnavailable");
+    } finally {
+      pending.current--;
+      lastSettled.current = performance.now();
     }
   }, [store]);
   const save: Save = async (change, message, undoable = false, undoGroup) => {
     if (!snapshot || busy.current) return false;
     busy.current = true;
+    pending.current++;
     try {
       const result = await store.transact(snapshot.version, change, undoable);
       setSnapshot(result.snapshot);
@@ -65,6 +76,8 @@ export function useWorkspace() {
       return false;
     } finally {
       busy.current = false;
+      pending.current--;
+      lastSettled.current = performance.now();
     }
   };
   useEffect(() => {
@@ -95,6 +108,7 @@ export function useWorkspace() {
   return {
     data,
     existingWorkspace,
+    isBusy,
     now,
     save,
     error,

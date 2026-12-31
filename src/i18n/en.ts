@@ -15,8 +15,6 @@ export const en = {
   boardsLabel: "Boards",
   loading: "Loading…",
   retry: "Try again",
-  updateReady:
-    "An update is ready. Save your changes, close all app windows, then reopen the app.",
   offlineReady: "Available offline",
   offlineError: "Could not install for offline use. Reload while online.",
   backupReminder: "Time to back up your data in Settings.",

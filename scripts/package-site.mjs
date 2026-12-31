@@ -1,7 +1,16 @@
-import { cp, readFile, writeFile, rm, mkdir, readdir } from "node:fs/promises";
+import {
+  cp,
+  readFile,
+  writeFile,
+  rm,
+  mkdir,
+  readdir,
+  appendFile,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { generateSW } from "workbox-build";
 import { environments } from "../src/environment.ts";
+import { safeWorkerUpdate } from "./safe-worker-update.mjs";
 
 // A single compiled bundle is packaged into environment-specific shells. JS and CSS
 // stay byte-for-byte identical; only static identity and routing metadata differ.
@@ -90,6 +99,7 @@ export async function packageEnvironment(
     cleanupOutdatedCaches: false,
   });
   if (result.warnings.length) throw new Error(result.warnings.join("\n"));
+  await appendFile(join(destination, "sw.js"), safeWorkerUpdate(config.path));
 }
 if (
   process.argv[1] &&
