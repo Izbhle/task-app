@@ -47,11 +47,7 @@ export function resolveEnvironment(
     return null;
   if (
     (!local || version) &&
-    !(
-      name === "prod"
-        ? /^v[0-9]+\.[0-9]+\.[0-9]+$/
-        : /^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$/
-    ).test(version ?? "")
+    !/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version ?? "")
   )
     return null;
   return { ...config, name, version: version || null };

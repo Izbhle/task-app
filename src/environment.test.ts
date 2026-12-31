@@ -11,7 +11,7 @@ it("preserves production storage identities and requires matching environment, v
     backupFormat: "izbhle-task-app",
   });
   expect(
-    resolveEnvironment("test", "v0.5.0-rc.1", {
+    resolveEnvironment("test", "v0.5.0", {
       origin,
       pathname: "/task-app/test/",
     }),
@@ -20,7 +20,7 @@ it("preserves production storage identities and requires matching environment, v
     ["prod", "v0.4.4", "/task-app/test/"],
     ["test", "v0.5.0-rc.1", "/task-app/"],
     ["prod", "v0.5.0-rc.1", "/task-app/"],
-    ["test", "v0.5.0", "/task-app/test/"],
+    ["test", "v0.5.0-rc.1", "/task-app/test/"],
     ["bad", "v0.4.4", "/task-app/"],
     [null, null, "/task-app/"],
     ["prod", null, "/task-app/"],

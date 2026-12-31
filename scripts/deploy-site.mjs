@@ -5,8 +5,9 @@ import { join, resolve, dirname } from "node:path";
 const site = "https://izbhle.github.io/task-app/";
 import baseline from "./legacy-v0.4.4.json" with { type: "json" };
 import legacyWindow from "./legacy-cutover-window.json" with { type: "json" };
-const stable = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
-const candidate =
+const regularVersion = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+// Legacy RCs may only be read from already-published receipts.
+const legacyCandidate =
   /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.([1-9][0-9]*)$/;
 const shaPattern = /^[a-f0-9]{40}$/;
 const digest = (data) => createHash("sha256").update(data).digest("hex");
@@ -37,7 +38,7 @@ const safePath = (path) =>
   !path.toLowerCase().endsWith(".map");
 
 function versionTuple(tag) {
-  const match = stable.exec(tag) || candidate.exec(tag);
+  const match = regularVersion.exec(tag) || legacyCandidate.exec(tag);
   if (!match) throw new Error("Invalid tag");
   return match.slice(1).map((value) => BigInt(value));
 }
@@ -73,7 +74,10 @@ function validRequestId(value) {
 function validateRelease(record, environment) {
   if (
     !record ||
-    !(environment === "prod" ? stable : candidate).test(record.tag) ||
+    !(
+      regularVersion.test(record.tag) ||
+      (environment === "test" && legacyCandidate.test(record.tag))
+    ) ||
     !shaPattern.test(record.sha) ||
     record.routing !== "scoped-v1" ||
     (environment === "test" &&
@@ -99,8 +103,11 @@ function validateRelease(record, environment) {
     if (
       !accepted ||
       accepted.candidateSha !== record.sha ||
-      !candidate.test(accepted.candidateTag) ||
-      accepted.candidateTag.split("-rc.")[0] !== record.tag ||
+      !(
+        accepted.candidateTag === record.tag ||
+        (legacyCandidate.test(accepted.candidateTag) &&
+          accepted.candidateTag.split("-rc.")[0] === record.tag)
+      ) ||
       !evidenceHash.test(accepted.evidenceSha256) ||
       !samePrs(record.includedPrs, accepted.prs)
     )
@@ -250,7 +257,7 @@ export function validateTransition(
   if (
     !["bootstrap", "test", "prod"].includes(target) ||
     !shaPattern.test(sha) ||
-    !(target === "test" ? candidate : stable).test(tag) ||
+    !regularVersion.test(tag) ||
     !validRequestId(requestId)
   )
     throw new Error("Invalid target, tag, SHA or request");
@@ -303,7 +310,8 @@ export function validateTransition(
       );
     if (
       compare(tag, state.prod.tag) <= 0 ||
-      (state.test && compare(tag, state.test.tag) <= 0)
+      (state.test &&
+        (compare(tag, state.test.tag) <= 0 || state.test.sha === sha))
     )
       throw new Error("Stale candidate");
     if (
@@ -316,7 +324,7 @@ export function validateTransition(
     if (
       !state.test ||
       state.test.sha !== sha ||
-      state.test.tag.split("-rc.")[0] !== tag ||
+      state.test.tag !== tag ||
       acceptedCandidate !== state.test.tag + "@" + sha ||
       compare(tag, state.prod.tag) <= 0 ||
       !evidenceHash.test(evidenceSha256) ||

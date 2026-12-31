@@ -56,10 +56,10 @@ test("prod and test coexist under one origin and stay independent offline", asyn
   await expect(candidate.getByText("Production fixture")).toHaveCount(0);
   await plan(candidate, "Synthetic candidate");
   await button(candidate, "Einstellungen").click();
-  await expect(candidate.getByText("App-Version v0.0.0-rc.1")).toBeVisible();
+  await expect(candidate.getByText("App-Version v0.0.0")).toBeVisible();
   await expect(candidate.getByText("Offline verfügbar")).toBeVisible();
   await candidate.getByRole("combobox", { name: "Sprache" }).selectOption("en");
-  await expect(candidate.getByText("App version v0.0.0-rc.1")).toBeVisible();
+  await expect(candidate.getByText("App version v0.0.0")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Sprache" })).toBeVisible();
 
   const registrations = await candidate.evaluate(async () =>

@@ -143,7 +143,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     acceptedPrs: [],
     evidenceSha256: "",
     requestId: 102,
-    tag: "v0.5.0-rc.1",
+    tag: "v0.5.0",
     sha: revision,
     expectedState: stateHash,
     acceptedCandidate: "ISOLATED-CONTEXT",
@@ -167,7 +167,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   await rejects(
     composeSite({
       ...args,
-      tag: "v0.5.0-rc.2",
+      tag: "v0.5.1",
       sha: "d".repeat(40),
       includedPrs: [13],
       expectedState: newState,
@@ -199,7 +199,7 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
     tag: "v0.5.0",
     sha: revision,
     expectedState: newState,
-    acceptedCandidate: "v0.5.0-rc.1@" + revision,
+    acceptedCandidate: "v0.5.0@" + revision,
     source: prod,
     output: join(root, "promoted"),
     fetcher: fetcher(testOutput),
@@ -238,6 +238,57 @@ test("candidate preserves stable files; promotion needs exact accepted SHA and i
   );
   await assertLiveState(promotedDigest, fetcher(prodArgs.output));
   await rejects(assertLiveState(newState, fetcher(prodArgs.output)));
+  equal(promoted.prod.tag, promoted.test.tag);
+  equal(promoted.prod.acceptance.candidateTag, promoted.test.tag);
+  // Current production may contain the legacy RC receipt pair. Read and
+  // preserve it unchanged while staging a newer regular tag; never promote
+  // or rename a legacy test tag under the new protocol.
+  const legacyState = structuredClone(promoted);
+  legacyState.test.tag = "v0.5.0-rc.1";
+  legacyState.prod.acceptance.candidateTag = legacyState.test.tag;
+  await writeFile(
+    join(prodArgs.output, "deployment.json"),
+    JSON.stringify(legacyState),
+  );
+  const legacyStateDigest = hash(
+    await readFile(join(prodArgs.output, "deployment.json")),
+  );
+  deepEqual(
+    await assertLiveState(legacyStateDigest, fetcher(prodArgs.output)),
+    legacyState,
+  );
+  const next = {
+    ...args,
+    tag: "v0.5.1",
+    sha: "d".repeat(40),
+    includedPrs: [15],
+    expectedState: legacyStateDigest,
+    fetcher: fetcher(prodArgs.output),
+    output: join(root, "regular-after-legacy"),
+  };
+  await rejects(composeSite({ ...next, tag: "v0.5.1-rc.1" }));
+  await rejects(composeSite({ ...next, tag: "v0.5.0" }));
+  await rejects(composeSite({ ...next, sha: revision }));
+  await rejects(
+    composeSite({
+      ...prodArgs,
+      expectedState: legacyStateDigest,
+      fetcher: fetcher(prodArgs.output),
+      tag: "v0.5.1",
+      acceptedCandidate: "v0.5.0-rc.1@" + revision,
+    }),
+  );
+  equal(await composeSite(next), true);
+  const nextState = JSON.parse(
+    await readFile(join(next.output, "deployment.json")),
+  );
+  deepEqual(nextState.prod, legacyState.prod);
+  equal(nextState.test.tag, "v0.5.1");
+  // Restore fixture receipt for the subsequent changed-byte verification.
+  await writeFile(
+    join(prodArgs.output, "deployment.json"),
+    JSON.stringify(promoted, null, 2) + "\n",
+  );
   await writeFile(
     join(prodArgs.output, "test/assets/app.js"),
     "unexpected change",
@@ -274,7 +325,7 @@ test("explicit snapshot fallback needs pinned bytes and exact patch approval", a
 test("first rollout context permits only pinned bootstrap, not reuse or production acceptance", () => {
   const request = {
     target: "test",
-    tag: "v0.5.0-rc.1",
+    tag: "v0.5.0",
     sha: revision,
     expectedState: firstRolloutReceipt,
     acceptedCandidate: firstRolloutContext,
@@ -311,7 +362,7 @@ test("first rollout context permits only pinned bootstrap, not reuse or producti
   throws(() =>
     validateTransition(request, {
       ...state,
-      test: { tag: "v0.5.0-rc.1", sha: "b".repeat(40) },
+      test: { tag: "v0.5.0", sha: "b".repeat(40) },
     }),
   );
 });

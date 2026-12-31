@@ -14,10 +14,7 @@ export async function packageEnvironment(
   if (name !== "prod" && name !== "test")
     throw new Error("Invalid environment");
   const config = environments[name];
-  const versionPattern =
-    name === "prod"
-      ? /^v[0-9]+\.[0-9]+\.[0-9]+$/
-      : /^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$/;
+  const versionPattern = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
   if (version && !versionPattern.test(version))
     throw new Error("Invalid version");
   await mkdir(destination, { recursive: false });
@@ -107,7 +104,7 @@ if (
       "prod",
       process.env.VITE_APP_VERSION || "",
     );
-    await packageEnvironment("bundle", "dist/test", "test", "v0.0.0-rc.1");
+    await packageEnvironment("bundle", "dist/test", "test", "v0.0.0");
   } else if (command === "package" && version && bundle && destination) {
     await packageEnvironment(bundle, destination, name, version);
   } else {
