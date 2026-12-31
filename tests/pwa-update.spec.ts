@@ -2,7 +2,15 @@ import { test, expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 
@@ -17,13 +25,34 @@ test.beforeAll(async () => {
   for (const version of [first, second]) {
     const dir = join(fixture, version);
     await mkdir(dir);
+    const bundle = join(dir, "bundle");
+    await cp(resolve("bundle"), bundle, { recursive: true });
+    const index = join(bundle, "index.html");
+    const html = await readFile(index, "utf8");
+    const entry = html.match(
+      /<script type="module" crossorigin src="([^"]+)"/,
+    )?.[1];
+    if (!entry || !entry.startsWith("./assets/"))
+      throw Error("missing build entry");
+    const nextEntry = entry.replace(/\.js$/, "-" + version + ".js");
+    await rename(join(bundle, entry), join(bundle, nextEntry));
+    await writeFile(index, html.replace(entry, nextEntry));
+    // Distinct entry filenames AND executable markers model an actual bundle
+    // change, not merely a different version label.
+    await writeFile(
+      join(bundle, nextEntry),
+      (await readFile(join(bundle, nextEntry), "utf8")) +
+        "\n;globalThis.__taskAppFixtureVersion = " +
+        JSON.stringify(version) +
+        ";\n",
+    );
     for (const name of ["prod", "test"]) {
       execFileSync(process.execPath, [
         "scripts/package-site.mjs",
         "package",
         name,
         version,
-        resolve("bundle"),
+        bundle,
         join(dir, name),
       ]);
     }
@@ -86,6 +115,12 @@ async function serve() {
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const version = (page: Page) => page.locator('meta[name="task-app-version"]');
+const bundleVersion = (page: Page) =>
+  page.evaluate(
+    () =>
+      (globalThis as typeof globalThis & { __taskAppFixtureVersion?: string })
+        .__taskAppFixtureVersion,
+  );
 async function open(page: Page, url: string) {
   await page.goto(url);
   await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
@@ -94,6 +129,7 @@ async function open(page: Page, url: string) {
   });
   // First visits install a worker but do not claim or reload the current page.
   await expect(version(page)).toHaveAttribute("content", first);
+  await expect.poll(() => bundleVersion(page)).toBe(first);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
   await expect
@@ -169,6 +205,7 @@ test("T18 updates the installed test shell automatically on foreground and keeps
     await expect(version(page)).toHaveAttribute("content", second, {
       timeout: 15000,
     });
+    await expect.poll(() => bundleVersion(page)).toBe(second);
     await expect(page.locator("header")).toContainText("TEST");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await button(page, "Vorgeplant").click();
@@ -179,6 +216,7 @@ test("T18 updates the installed test shell automatically on foreground and keeps
     await context.setOffline(true);
     await page.reload();
     await expect(version(page)).toHaveAttribute("content", second);
+    await expect.poll(() => bundleVersion(page)).toBe(second);
     await expect(page.locator("header")).toContainText("TEST");
     await button(page, "Vorgeplant").click();
     await expect(
@@ -225,6 +263,7 @@ test("T18 waits for an unsaved draft and another same-environment window, then a
     await expect(version(page)).toHaveAttribute("content", second, {
       timeout: 15000,
     });
+    await expect.poll(() => bundleVersion(page)).toBe(second);
     await button(page, "Vorgeplant").click();
     await expect(
       page.getByText("Unsaved draft", { exact: true }),

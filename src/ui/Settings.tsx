@@ -323,19 +323,27 @@ function Backup({ data, save, reset }: Props) {
       release();
       return;
     }
-    const link = document.createElement("a");
-    link.download =
-      (environment.name === "test" ? "aufgaben-test-" : "aufgaben-") +
-      date +
-      ".json";
-    link.href = URL.createObjectURL(
-      new Blob([content], { type: "application/json" }),
-    );
-    link.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(link.href);
+    let url: string | undefined;
+    try {
+      const link = document.createElement("a");
+      link.download =
+        (environment.name === "test" ? "aufgaben-test-" : "aufgaben-") +
+        date +
+        ".json";
+      url = URL.createObjectURL(
+        new Blob([content], { type: "application/json" }),
+      );
+      link.href = url;
+      link.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(link.href);
+        release();
+      }, 60000);
+    } catch (error) {
+      if (url) URL.revokeObjectURL(url);
       release();
-    }, 60000);
+      throw error;
+    }
   }
   return (
     <Group title={text.backup}>

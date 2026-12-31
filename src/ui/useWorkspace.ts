@@ -5,6 +5,7 @@ import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
 import type { Message, TextKey } from "../i18n/locale";
+import { holdUpdate } from "./updateSafety";
 
 type Notice = { text: Message; key: number; undo?: Change; undoGroup?: string };
 export type Save = (
@@ -27,12 +28,6 @@ export function useWorkspace() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const seq = useRef(0);
   const busy = useRef(false);
-  const pending = useRef(0);
-  const lastSettled = useRef(-Infinity);
-  const isBusy = useCallback(
-    () => pending.current > 0 || performance.now() - lastSettled.current < 1500,
-    [],
-  );
   const notify = useCallback(
     (text: Message, undo?: Change, undoGroup?: string) => {
       const key = ++seq.current;
@@ -46,7 +41,7 @@ export function useWorkspace() {
     [],
   );
   const refresh = useCallback(async () => {
-    pending.current++;
+    const release = holdUpdate();
     try {
       const result = await store.transact();
       setExistingWorkspace((previous) => previous ?? result.hadWorkspace);
@@ -55,14 +50,13 @@ export function useWorkspace() {
     } catch {
       setError("storageUnavailable");
     } finally {
-      pending.current--;
-      lastSettled.current = performance.now();
+      release();
     }
   }, [store]);
   const save: Save = async (change, message, undoable = false, undoGroup) => {
     if (!snapshot || busy.current) return false;
     busy.current = true;
-    pending.current++;
+    const release = holdUpdate();
     try {
       const result = await store.transact(snapshot.version, change, undoable);
       setSnapshot(result.snapshot);
@@ -76,8 +70,7 @@ export function useWorkspace() {
       return false;
     } finally {
       busy.current = false;
-      pending.current--;
-      lastSettled.current = performance.now();
+      release();
     }
   };
   useEffect(() => {
@@ -108,7 +101,6 @@ export function useWorkspace() {
   return {
     data,
     existingWorkspace,
-    isBusy,
     now,
     save,
     error,

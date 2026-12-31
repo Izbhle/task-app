@@ -4,6 +4,7 @@ import type { Environment } from "./environment";
 // the waiting worker for activation from a quiet, safe foreground client.
 const idleDelay = 1500;
 const updateInterval = 5 * 60 * 1000;
+const reloadRecovery = 5000;
 
 export function registerScopedWorker(
   environment: Environment,
@@ -23,6 +24,9 @@ export function registerScopedWorker(
   let isReady = false;
   let replacement = false;
   let reloading = false;
+  let reloadAttempts = 0;
+  let retryAfter = -Infinity;
+  let recoveryTimer: number | undefined;
   let checking = false;
   let lastCheck = -Infinity;
   let lastInteraction = performance.now();
@@ -81,17 +85,30 @@ export function registerScopedWorker(
     if (controller) previousController = controller;
     if (candidate?.state === "activated" && registration.active === candidate)
       replacement = true;
-    if (!quiet()) return;
-    if (replacement && registration.active?.state === "activated") {
+    if ((!replacement && !registration.waiting) || !quiet()) return;
+    if (
+      replacement &&
+      registration.active?.state === "activated" &&
+      performance.now() >= retryAfter
+    ) {
       // The safety check and disabling new interactions are synchronous.
       // No other client is ever instructed to reload.
       reloading = true;
+      reloadAttempts++;
       document.body.inert = true;
-      location.reload();
-      // If navigation does not leave the document, don't strand its controls.
-      window.setTimeout(() => {
+      // If navigation does not leave the document, restore the controls and
+      // try once more after a backoff; then wait for a fresh foreground event.
+      recoveryTimer = window.setTimeout(() => {
         document.body.inert = false;
-      }, 5000);
+        reloading = false;
+        retryAfter =
+          reloadAttempts >= 2 ? Infinity : performance.now() + reloadRecovery;
+      }, reloadRecovery);
+      try {
+        location.reload();
+      } catch {
+        // The same bounded recovery covers an interrupted navigation.
+      }
     } else if (candidate && candidate === registration.waiting) {
       // Older workers do not understand this message; they safely wait as before.
       // The waiting worker itself checks for other clients before activation.
@@ -140,6 +157,11 @@ export function registerScopedWorker(
       pointers.clear();
       return;
     }
+    // A new foreground/online event may retry a previously interrupted reload.
+    if (retryAfter === Infinity) {
+      reloadAttempts = 0;
+      retryAfter = -Infinity;
+    }
     // A resumed user gets time to start their intended interaction.
     lastInteraction = performance.now();
     check(true);
@@ -177,6 +199,8 @@ export function registerScopedWorker(
   return () => {
     stopped = true;
     window.clearInterval(timer);
+    if (recoveryTimer !== undefined) window.clearTimeout(recoveryTimer);
+    if (reloading) document.body.inert = false;
     for (const event of interactionEvents)
       document.removeEventListener(event, activity, true);
     document.removeEventListener("visibilitychange", resume);

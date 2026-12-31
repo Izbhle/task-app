@@ -44,7 +44,6 @@ export function App() {
   const {
     data,
     existingWorkspace,
-    isBusy,
     now,
     save,
     error,
@@ -80,9 +79,9 @@ export function App() {
       environment,
       () => setOffline(true),
       () => setError("offlineError"),
-      () => safe.current && !isBusy() && !updateHeld(),
+      () => safe.current && !updateHeld(),
     );
-  }, [environment, setError, isBusy]);
+  }, [environment, setError]);
   const count = data?.badge
     ? data.tasks.filter((t) => critical(t, data, now)).length
     : 0;
