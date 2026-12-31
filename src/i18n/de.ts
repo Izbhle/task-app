@@ -11,6 +11,7 @@ export const de = {
   whatsNewEmpty: "Keine neuen Hinweise verfügbar.",
   developmentBuild: "Entwicklungsbuild",
   boardsLabel: "Boards",
+  notifications: "Meldungen",
   loading: "Wird geladen …",
   retry: "Erneut versuchen",
   offlineReady: "Offline verfügbar",

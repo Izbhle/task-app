@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.7.1",
+    changes: {
+      de: [
+        "Meldungen passen sich dem hellen und dunklen Design an und bleiben auch bei mehreren Hinweisen lesbar.",
+      ],
+      en: [
+        "Notifications match the light and dark themes and stay readable when several appear together.",
+      ],
+    },
+  },
+  {
     version: "v0.7.0",
     changes: {
       de: [

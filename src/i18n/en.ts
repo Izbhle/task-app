@@ -13,6 +13,7 @@ export const en = {
   whatsNewEmpty: "No release notes available.",
   developmentBuild: "Development build",
   boardsLabel: "Boards",
+  notifications: "Notifications",
   loading: "Loading…",
   retry: "Try again",
   offlineReady: "Available offline",
