@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.7.3",
+    changes: {
+      de: [
+        "Der Einheitenzähler verwendet jetzt auch beim Einstellen der Anzahl die Farben der Vorsätze im hellen und dunklen Design.",
+      ],
+      en: [
+        "The unit counter now uses the goal colors when adjusting the count in both light and dark themes.",
+      ],
+    },
+  },
+  {
     version: "v0.7.2",
     changes: {
       de: [
