@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
   BottomNavigation,
@@ -24,6 +24,7 @@ import { Modal, Picker } from "./controls";
 import { Settings } from "./Settings";
 import { useWorkspace } from "./useWorkspace";
 import { useWhatsNew, WhatsNewDialog } from "./WhatsNew";
+import { updateHeld } from "./updateSafety";
 
 type Editor =
   | { type: "task"; task?: Ticket }
@@ -59,16 +60,26 @@ export function App() {
   const [editor, edit] = useState<Editor>();
   const [places, setPlaces] = useState<string[]>([]);
   const [showWarnings, warn] = useState(false);
-  const [update, setUpdate] = useState(false);
   const [offline, setOffline] = useState(false);
   const scroller = useRef<HTMLElement>(null);
+  const safe = useRef(false);
+  useLayoutEffect(() => {
+    safe.current = Boolean(
+      data &&
+      existingWorkspace !== undefined &&
+      !editor &&
+      !error &&
+      !notice?.undo &&
+      !whatsNew.notes,
+    );
+  }, [data, existingWorkspace, editor, error, notice, whatsNew.notes]);
   useEffect(() => {
     if (import.meta.env.DEV) return;
     return registerScopedWorker(
       environment,
       () => setOffline(true),
-      () => setUpdate(true),
       () => setError("offlineError"),
+      () => safe.current && !updateHeld(),
     );
   }, [environment, setError]);
   const count = data?.badge
@@ -189,11 +200,6 @@ export function App() {
         ref={scroller}
         key={settings ? "settings" : board}
       >
-        {update && (
-          <Alert sx={{ mb: 2 }} severity="info">
-            {text.updateReady}
-          </Alert>
-        )}
         {settings ? (
           <>
             <Settings

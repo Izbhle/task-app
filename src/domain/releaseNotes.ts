@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.7.0",
+    changes: {
+      de: [
+        "Die App aktualisiert sich automatisch, sobald keine Eingaben oder laufenden Änderungen verloren gehen. Offene Bearbeitungen bleiben geschützt.",
+      ],
+      en: [
+        "The app updates automatically when no input or pending changes could be lost. Open edits stay protected.",
+      ],
+    },
+  },
+  {
     version: "v0.6.0",
     changes: {
       de: [

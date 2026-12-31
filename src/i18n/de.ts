@@ -13,8 +13,6 @@ export const de = {
   boardsLabel: "Boards",
   loading: "Wird geladen …",
   retry: "Erneut versuchen",
-  updateReady:
-    "Update bereit. Speichere deine Eingaben und schließe alle App-Fenster. Öffne die App danach erneut.",
   offlineReady: "Offline verfügbar",
   offlineError: "Offline-Installation fehlgeschlagen. Bitte online neu laden.",
   backupReminder: "Zeit für eine Datensicherung in den Einstellungen.",

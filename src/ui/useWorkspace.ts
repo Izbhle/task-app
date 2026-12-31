@@ -5,6 +5,7 @@ import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
 import type { Message, TextKey } from "../i18n/locale";
+import { holdUpdate } from "./updateSafety";
 
 type Notice = { text: Message; key: number; undo?: Change; undoGroup?: string };
 export type Save = (
@@ -40,6 +41,7 @@ export function useWorkspace() {
     [],
   );
   const refresh = useCallback(async () => {
+    const release = holdUpdate();
     try {
       const result = await store.transact();
       setExistingWorkspace((previous) => previous ?? result.hadWorkspace);
@@ -47,11 +49,14 @@ export function useWorkspace() {
       setNow(result.now);
     } catch {
       setError("storageUnavailable");
+    } finally {
+      release();
     }
   }, [store]);
   const save: Save = async (change, message, undoable = false, undoGroup) => {
     if (!snapshot || busy.current) return false;
     busy.current = true;
+    const release = holdUpdate();
     try {
       const result = await store.transact(snapshot.version, change, undoable);
       setSnapshot(result.snapshot);
@@ -65,6 +70,7 @@ export function useWorkspace() {
       return false;
     } finally {
       busy.current = false;
+      release();
     }
   };
   useEffect(() => {
