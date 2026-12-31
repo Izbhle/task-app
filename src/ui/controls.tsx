@@ -69,7 +69,10 @@ export function Picker({
                   <Chip
                     key={p.id}
                     label={"✓ " + p.name}
-                    sx={{ bgcolor: "var(--tone)", maxWidth: "100%" }}
+                    sx={{
+                      bgcolor: "var(--app-action-surface)",
+                      maxWidth: "100%",
+                    }}
                   />
                 ))}
             </Stack>
@@ -122,7 +125,7 @@ export function Tile({
       sx={{
         "&.MuiAccordion-root": {
           borderRadius: "18px",
-          bgcolor: purple ? "var(--violet)" : "background.paper",
+          bgcolor: purple ? "var(--app-goal-surface)" : "background.paper",
         },
       }}
       slotProps={{

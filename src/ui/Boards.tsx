@@ -65,7 +65,6 @@ function Empty({ board }: { board: Board }) {
         className="illustration"
         aria-hidden
         sx={{
-          "--paper": (t) => t.palette.background.default,
           color: "primary.main",
         }}
       >
@@ -226,7 +225,7 @@ function TaskCard({
       ) : (
         <>
           <Button
-            sx={{ bgcolor: "var(--tone)" }}
+            sx={{ bgcolor: "var(--app-action-surface)" }}
             onClick={() =>
               save((s, n) => {
                 requireItem(s.tasks, t.id).accepted = n;

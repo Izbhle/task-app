@@ -59,7 +59,7 @@ The app stores records in this browser’s IndexedDB. Browser cleanup, removing 
 
 ## Repository and release
 
-- [AGENTS.md](AGENTS.md) defines design intent, quality checks and session handoff. [Decision records](docs/adr/) explain the stack, calendar, storage and delivery choices. See [session notes](docs/sessions/) before continuing work.
+- [AGENTS.md](AGENTS.md) defines design intent, quality checks and session handoff. [Decision records](docs/adr/) explain the stack, calendar, storage and delivery choices. The [semantic color guide](docs/style-guide.md) maps theme roles to components. See [session notes](docs/sessions/) before continuing work.
 - `src/domain` holds rules and schemas. `src/data` owns transactions and backup parsing. `src/ui` implements the boards, settings and editors. The static German and English catalogs live in `src/i18n`. Browser scenarios live under `tests`.
 - Use focused feature branches and PRs. Review workflow, service worker and migration changes before merging.
 - PRs, ordinary pushes to main and tags alone publish nothing under the new workflow. The owner-approved routine policy gives the Tester responsibility for candidate testing and exact production promotion when **all included PRs** pass required automated and acceptance checks. Ask the owner only for genuine real-iPhone cases, exceptional cutover or other consequential exceptions. Existing stable procedure remains in effect until the safe transition is merged and active. See [ADR 0011](docs/adr/0011-environment-deployment.md).

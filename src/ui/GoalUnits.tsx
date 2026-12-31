@@ -42,7 +42,7 @@ export function UnitPicker({
           borderRadius: "14px",
           p: 0.25,
           color: "secondary.main",
-          bgcolor: "var(--violet)",
+          bgcolor: "var(--app-goal-surface)",
         }}
       >
         <IconButton
@@ -72,7 +72,7 @@ export function UnitPicker({
               fontSize: "1.125rem",
               fontWeight: 700,
               color: "inherit",
-              bgcolor: "var(--violet)",
+              bgcolor: "var(--app-goal-surface)",
               textAlign: "center",
               textAlignLast: "center",
               cursor: "pointer",
