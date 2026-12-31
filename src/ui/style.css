@@ -46,12 +46,26 @@ header {
   padding-bottom: 20px;
   gap: 8px;
 }
+.board-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 main {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block: 12px;
+  scroll-padding-block: 12px calc(12px + var(--toast-clearance, 0px));
   padding-bottom: 12px;
+}
+main::after {
+  display: block;
+  content: "";
+  height: var(--toast-clearance, 0px);
+  pointer-events: none;
 }
 footer {
   padding-block: 12px 14px;
@@ -150,7 +164,8 @@ input[type="time"] {
 }
 @media (max-width: 359px) {
   .frame {
-    padding-inline: 12px;
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
   }
   .tile .MuiAccordionSummary-content {
     gap: 7px;

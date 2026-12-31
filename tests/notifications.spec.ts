@@ -3,13 +3,14 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-async function prepareGoal(page: Page) {
+async function prepareGoal(page: Page, keepUndo = true) {
   await button(page, "Einstellungen").click();
   const permanent = page.getByRole("switch", {
     name: "Rückgängig ohne Zeitlimit",
   });
-  await permanent.click();
-  await expect(permanent).toBeChecked();
+  if (keepUndo) await permanent.click();
+  if (keepUndo) await expect(permanent).toBeChecked();
+  else await expect(permanent).not.toBeChecked();
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
@@ -30,6 +31,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       () => (document.documentElement.style.fontSize = "120%"),
     );
     await prepareGoal(page);
+    const before = (await page.getByRole("main").boundingBox())!;
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
     await button(page, "Nächste Aufgabe").click();
@@ -60,16 +62,25 @@ for (const colorScheme of ["light", "dark"] as const) {
     const b = (await second.boundingBox())!;
     const main = (await page.getByRole("main").boundingBox())!;
     expect(stack.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(stack.y + stack.height + 1);
-    expect(main.y).toBeGreaterThanOrEqual(stack.y + stack.height - 1);
+    expect(a.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
+    expect(a.y + a.height).toBeLessThanOrEqual(stack.y + stack.height + 1);
+    expect(main).toEqual(before);
+    expect(stack.y + stack.height).toBeLessThanOrEqual(
+      main.y + main.height + 1,
+    );
+    await expect(region).toHaveCSS("position", "absolute");
+    await expect(region).toHaveCSS("pointer-events", "none");
+    await expect(first).toHaveCSS("pointer-events", "auto");
+    await expect(
+      first.getByRole("button", { name: "Rückgängig" }),
+    ).toBeVisible();
     for (const row of [a, b]) {
       expect(row.x).toBeGreaterThanOrEqual(0);
       expect(row.x + row.width).toBeLessThanOrEqual(320);
     }
     await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
 
-    // Dismiss a queued informational notice without dismissing the undo.
+    // Dismiss a newer informational notice without dismissing the undo.
     await second.getByRole("button", { name: "Schließen" }).click();
     await expect(second).toHaveCount(0);
     await first.getByRole("button", { name: "Rückgängig" }).click();
@@ -114,6 +125,139 @@ test("T07 a non-undo notification still expires automatically", async ({
   await expect(region.getByRole("status")).toHaveText(
     "Keine Aufgaben mehr vorgeplant",
   );
-  await page.clock.fastForward(3100);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(3500);
   await expect(region).toHaveCount(0);
+});
+
+test("T07 informational toasts coexist and expire from their own arrival", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
+  await page.goto("./");
+  const region = page.getByRole("region", { name: "Meldungen" });
+  const messages = region.getByRole("group", {
+    name: "Keine Aufgaben mehr vorgeplant",
+  });
+  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Aufgabe ziehen").click();
+  await expect(messages).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(1500);
+  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Aufgabe ziehen").click();
+  await expect(messages).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(1800);
+  await expect(messages).toHaveCount(1);
+  await page.clock.runFor(1800);
+  await expect(region).toHaveCount(0);
+});
+
+test("T16 older undo toast expires independently while the newer one stays actionable", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
+  await page.goto("./");
+  await prepareGoal(page, false);
+  const region = page.getByRole("region", { name: "Meldungen" });
+  const units = region.getByRole("group", { name: "Einheit abgeschlossen" });
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(units).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5000);
+  await button(page, "Einheit abgeschlossen").click();
+  await expect(units).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5500);
+  await expect(units).toHaveCount(1);
+  await units.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
+  await expect(region).toHaveCount(0);
+});
+
+test("T19 the permanent toast leaves covered compact board controls reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./");
+  await prepareGoal(page);
+  const region = page.getByRole("region", { name: "Meldungen" });
+  await page.mouse.move(0, 0);
+  await expect(region).toHaveCount(0);
+  const main = page.getByRole("main");
+  const target = button(page, "Für diese Woche aussetzen");
+
+  // Fit this short board into the viewport with its last action just above the
+  // footer. Without an overlay the action needs no scroll to be usable.
+  for (let i = 0; i < 3; i++) {
+    await main.evaluate((element) => (element.scrollTop = 0));
+    const board = (await main.boundingBox())!;
+    const action = (await target.boundingBox())!;
+    await page.setViewportSize({
+      width: 320,
+      height: Math.round(
+        page.viewportSize()!.height +
+          action.y +
+          action.height +
+          52 -
+          (board.y + board.height),
+      ),
+    });
+  }
+  await main.evaluate((element) => (element.scrollTop = 0));
+  const before = (await main.boundingBox())!;
+  const actionBefore = (await target.boundingBox())!;
+  expect(actionBefore.y + actionBefore.height).toBeLessThan(
+    before.y + before.height,
+  );
+  expect(
+    await main.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(2);
+
+  await button(page, "Einheit abgeschlossen").click();
+  const undo = region.getByRole("button", { name: "Rückgängig" });
+  await expect(undo).toBeVisible();
+  expect(await main.boundingBox()).toEqual(before);
+  await main.evaluate((element) => (element.scrollTop = 0));
+  const overlay = (await region.boundingBox())!;
+  const covered = (await target.boundingBox())!;
+  expect(covered.y + covered.height).toBeGreaterThan(overlay.y);
+  expect(covered.y).toBeLessThan(overlay.y + overlay.height);
+
+  // Keyboard focus must reveal the otherwise-covered action. The pointer hit
+  // test proves it is actually reachable, not merely deemed visible by CSS.
+  await page.keyboard.press("Tab");
+  await target.evaluate((element) => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+    (element as HTMLElement).focus({ preventScroll: true });
+  });
+  await expect(target).toBeFocused();
+  const reachable = () =>
+    target.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(
+        document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        ),
+      );
+    });
+  await expect.poll(reachable).toBe(true);
+  await expect(undo).toBeVisible();
+
+  // A pointer/touch user can also pan the board without dismissing the toast.
+  await target.evaluate((element) => (element as HTMLElement).blur());
+  await main.evaluate((element) => (element.scrollTop = 0));
+  await page.mouse.move(before.x + before.width / 2, before.y + 12);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(reachable).toBe(true);
+  await target.click();
+  await expect(region.getByRole("group", { name: "Ausgesetzt" })).toBeVisible();
+  await expect(
+    region.getByRole("group", { name: "Einheit abgeschlossen" }),
+  ).toBeVisible();
 });

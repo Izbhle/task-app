@@ -273,3 +273,53 @@ test("T18 waits for an unsaved draft and another same-environment window, then a
     await site.close();
   }
 });
+
+test("T18 newer informational toast does not remove a pending undo update guard", async ({
+  page,
+  context,
+}) => {
+  const site = await serve();
+  try {
+    await open(page, site.candidate);
+    await button(page, "Einstellungen").click();
+    await page
+      .getByRole("switch", { name: "Rückgängig ohne Zeitlimit" })
+      .click();
+    await button(page, "Vorsätze").click();
+    await button(page, "Neuer Vorsatz").click();
+    await page.getByLabel("Titel", { exact: true }).fill("Training");
+    await page.getByLabel("Einheiten als Standard").selectOption("3");
+    await button(page, "Speichern").click();
+    await button(page, "Aktuell").click();
+    await page.getByText("Training", { exact: true }).click();
+    await button(page, "Einheit abgeschlossen").click();
+    await expect(button(page, "Rückgängig")).toBeVisible();
+    await button(page, "Nächste Aufgabe").click();
+    await button(page, "Aufgabe ziehen").click();
+    const info = page.getByRole("group", {
+      name: "Keine Aufgaben mehr vorgeplant",
+    });
+    await expect(info).toBeVisible();
+    site.publish();
+    await resume(page);
+    // Resume can restart Snackbar's timer, so focus its dismiss button
+    // after foregrounding. Button focus is not itself an update guard.
+    // The pending inverse underneath must still block safe activation.
+    await page.mouse.move(0, 0);
+    await info.getByRole("button", { name: "Schließen" }).focus();
+    await waiting(page);
+    await page.waitForTimeout(3000);
+    await expect(info).toBeVisible();
+    await expect(version(page)).toHaveAttribute("content", first);
+    await button(page, "Rückgängig").click();
+    await expect(version(page)).toHaveAttribute("content", second, {
+      timeout: 15000,
+    });
+    await expect.poll(() => bundleVersion(page)).toBe(second);
+    await page.getByText("Training", { exact: true }).click();
+    await expect(page.getByText("0 von 3 Einheiten")).toBeVisible();
+  } finally {
+    await context.close();
+    await site.close();
+  }
+});

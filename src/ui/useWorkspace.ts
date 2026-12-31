@@ -36,12 +36,8 @@ export function useWorkspace() {
   const notify = useCallback(
     (text: Message, undo?: Change, undoGroup?: string) => {
       const key = ++seq.current;
-      setNotices((prev) => {
-        const pending = prev.filter((n) => n.undo);
-        const next = { text, key, undo, undoGroup };
-        // An inverse requires the exact record produced by its action.
-        return undo ? [next, ...pending] : [...pending, next];
-      });
+      // Every notice has its own lifetime, independent of newer arrivals.
+      setNotices((prev) => [{ text, key, undo, undoGroup }, ...prev]);
     },
     [],
   );
@@ -102,7 +98,6 @@ export function useWorkspace() {
     const timer = setTimeout(refresh, Math.max(50, next - Date.now()));
     return () => clearTimeout(timer);
   }, [data, now, refresh]);
-  const notice = notices[0];
   return {
     data,
     existingWorkspace,
@@ -112,7 +107,6 @@ export function useWorkspace() {
     setError,
     notify,
     refresh,
-    notice,
     notices,
     // Dismissing a unit without undoing it leaves earlier inverses for that goal stale.
     dismiss: (key: number, undone = false) => {

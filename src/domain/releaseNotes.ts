@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.7.2",
+    changes: {
+      de: [
+        "Meldungen schweben wieder über der Ansicht. Mehrere Hinweise bleiben sichtbar und blenden unabhängig voneinander aus.",
+      ],
+      en: [
+        "Notifications float above the view again. Several messages stay visible and fade independently.",
+      ],
+    },
+  },
+  {
     version: "v0.7.1",
     changes: {
       de: [
