@@ -1,9 +1,10 @@
 import { test } from "node:test";
-import { equal, rejects } from "node:assert/strict";
+import { equal, deepEqual, rejects } from "node:assert/strict";
 import {
   boundedCutoverAllowed,
   historicalRunsExpired,
   verifyCutover,
+  readHistoricalRunsPage,
 } from "./deployment-guard.mjs";
 import { legacyCutoverMarker } from "./deploy-site.mjs";
 import legacyWindow from "./legacy-cutover-window.json" with { type: "json" };
@@ -228,4 +229,124 @@ test("actual gate reads complete legacy inventories, refuses unexpected and fall
       now: expiry + 1,
     }),
   );
+});
+
+test("history reader authenticates only the exact guarded repository inventory endpoint", async () => {
+  const calls = [];
+  const token = "synthetic-job-token";
+  const fetcher = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(
+      JSON.stringify({ total_count: deploys.length, workflow_runs: deploys }),
+    );
+  };
+  const path = "/actions/runs?event=workflow_run&per_page=100&page=1";
+  deepEqual(await readHistoricalRunsPage(path, { fetcher, token }), {
+    total_count: deploys.length,
+    workflow_runs: deploys,
+  });
+  equal(calls[0].url, "https://api.github.com/repos/Izbhle/task-app" + path);
+  equal(calls[0].options.method, "GET");
+  equal(calls[0].options.redirect, "error");
+  equal(calls[0].options.cache, "no-store");
+  deepEqual(calls[0].options.headers, {
+    Authorization: "Bearer " + token,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  });
+  for (const bad of [
+    "/actions/runs",
+    path + "&x=1",
+    path.replace("page=1", "page=11"),
+    path.replace("workflow_run", "pull_request"),
+    "https://example.com" + path,
+    "/../other" + path,
+    path + "\n",
+  ])
+    await rejects(
+      readHistoricalRunsPage(bad, { fetcher, token }),
+      /Invalid historical release inventory endpoint/,
+    );
+  for (const bad of ["", " ", "token\nheader"])
+    await rejects(
+      readHistoricalRunsPage(path, { fetcher, token: bad }),
+      /job-scoped GitHub token/,
+    );
+  equal(calls.length, 1);
+});
+
+test("history reader fails closed with sanitized diagnostics, without token fallback or retry", async () => {
+  const token = "synthetic-private-token";
+  const path = "/actions/runs?event=push&per_page=100&page=2";
+  let attempts = 0;
+  const fetcher = async () => {
+    attempts++;
+    return new Response(token, {
+      status: 403,
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "retry-after": token,
+      },
+    });
+  };
+  await rejects(readHistoricalRunsPage(path, { fetcher, token }), {
+    message:
+      "Cannot verify historical release runs: 403 (x-ratelimit-remaining=0)",
+  });
+  equal(attempts, 1);
+  await rejects(
+    readHistoricalRunsPage(path, {
+      token,
+      fetcher: async () => {
+        throw new Error(token);
+      },
+    }),
+    { message: "Cannot reach historical release inventory" },
+  );
+  await rejects(
+    readHistoricalRunsPage(path, {
+      token,
+      fetcher: async () => new Response(token),
+    }),
+    { message: "Invalid historical release inventory response" },
+  );
+  await rejects(
+    verifyCutover(continuation, testRequest, {
+      now,
+      read: (path) => readHistoricalRunsPage(path, { fetcher, token }),
+    }),
+    /Cannot verify historical release runs: 403/,
+  );
+  equal(attempts, 2);
+});
+
+test("default cutover reader uses job token on every required inventory page", async (t) => {
+  const token = "synthetic-job-token";
+  const original = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = token;
+  t.after(() => {
+    if (original === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = original;
+  });
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push(url);
+    equal(options.headers.Authorization, "Bearer " + token);
+    equal(options.redirect, "error");
+    const rows = url.includes("workflow_run") ? deploys : tags;
+    return new Response(
+      JSON.stringify({ total_count: rows.length, workflow_runs: rows }),
+    );
+  });
+  await verifyCutover(continuation, testRequest, { now });
+  deepEqual(calls, [
+    "https://api.github.com/repos/Izbhle/task-app/actions/runs?event=workflow_run&per_page=100&page=1",
+    "https://api.github.com/repos/Izbhle/task-app/actions/runs?event=push&per_page=100&page=1",
+  ]);
+  delete process.env.GH_TOKEN;
+  await rejects(
+    verifyCutover(continuation, testRequest, { now }),
+    /job-scoped GitHub token/,
+  );
+  equal(calls.length, 2);
 });
