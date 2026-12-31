@@ -1,0 +1,46 @@
+import { getContrastRatio } from "@mui/material/styles";
+import { describe, expect, it } from "vitest";
+import { appColors, createAppTheme } from "./theme";
+
+for (const mode of ["light", "dark"] as const) {
+  describe(mode + " semantic colors", () => {
+    const colors = appColors[mode];
+    const { palette } = createAppTheme(mode);
+
+    it("binds the MUI palette to the app roles", () => {
+      expect(palette.mode).toBe(mode);
+      expect(palette.primary.main).toBe(colors.primary);
+      expect(palette.secondary.main).toBe(colors.secondary);
+      expect(palette.background.default).toBe(colors.canvas);
+      expect(palette.background.paper).toBe(colors.paper);
+      expect(palette.text.primary).toBe(colors.text);
+      expect(palette.text.secondary).toBe(colors.muted);
+      expect(palette.error.main).toBe(colors.urgent);
+    });
+
+    it("keeps normal text and meaningful accents legible on their surfaces", () => {
+      for (const surface of [
+        colors.canvas,
+        colors.paper,
+        colors.goalSurface,
+        colors.actionSurface,
+      ]) {
+        expect(getContrastRatio(colors.text, surface)).toBeGreaterThanOrEqual(
+          4.5,
+        );
+        expect(getContrastRatio(colors.muted, surface)).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+      expect(
+        getContrastRatio(colors.primary, colors.actionSurface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        getContrastRatio(colors.secondary, colors.goalSurface),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        getContrastRatio(colors.urgent, colors.paper),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+}

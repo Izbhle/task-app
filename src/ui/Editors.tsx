@@ -288,7 +288,10 @@ export function TaskEditor({
         </Stack>
       </Collapse>
       {!task && (
-        <Button onClick={() => submit(true)} sx={{ bgcolor: "var(--tone)" }}>
+        <Button
+          onClick={() => submit(true)}
+          sx={{ bgcolor: "var(--app-action-surface)" }}
+        >
           {text.acceptDirectly}
         </Button>
       )}
