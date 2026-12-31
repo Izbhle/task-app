@@ -1,0 +1,73 @@
+import type { Language } from "../i18n/locale";
+
+export type ReleaseNote = {
+  version: string;
+  changes: Record<Language, readonly string[]>;
+};
+
+// Canonical user-facing notes. Add entries for feature releases, not internal
+// changes; keep both languages together and preserve existing versions.
+export const releaseNotes: readonly ReleaseNote[] = [
+  {
+    version: "v0.6.0",
+    changes: {
+      de: [
+        "Nach einem Update siehst du die wichtigsten Änderungen seit deiner zuletzt verwendeten Version. Du kannst sie jederzeit in den Einstellungen erneut öffnen.",
+      ],
+      en: [
+        "After an update, see the important changes since your last used version. Reopen the notes any time in Settings.",
+      ],
+    },
+  },
+];
+
+const versionPattern = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+export function isVersion(value: string | null): value is string {
+  return value !== null && versionPattern.test(value);
+}
+export function compareVersions(a: string, b: string): number {
+  const x = a.slice(1).split(".");
+  const y = b.slice(1).split(".");
+  for (let i = 0; i < 3; i++) {
+    if (x[i].length !== y[i].length) return x[i].length - y[i].length;
+    if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+export function notesThrough(
+  catalog: readonly ReleaseNote[],
+  current: string,
+  previous?: string,
+): ReleaseNote[] {
+  return catalog
+    .filter(
+      (note) =>
+        isVersion(note.version) &&
+        compareVersions(note.version, current) <= 0 &&
+        (previous === undefined ||
+          compareVersions(note.version, previous) > 0) &&
+        note.changes.de.length > 0 &&
+        note.changes.en.length > 0,
+    )
+    .sort((a, b) => compareVersions(b.version, a.version));
+}
+
+export function updateNotes(
+  catalog: readonly ReleaseNote[],
+  current: string | null,
+  previous: string | null,
+  existingWorkspace: boolean,
+): ReleaseNote[] {
+  if (!isVersion(current)) return [];
+  if (!isVersion(previous)) {
+    return existingWorkspace
+      ? notesThrough(catalog, current).filter(
+          (note) => note.version === current,
+        )
+      : [];
+  }
+  return compareVersions(current, previous) > 0
+    ? notesThrough(catalog, current, previous)
+    : [];
+}

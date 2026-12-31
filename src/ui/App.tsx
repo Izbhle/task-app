@@ -23,6 +23,7 @@ import { GoalEditor, TaskEditor } from "./Editors";
 import { Modal, Picker } from "./controls";
 import { Settings } from "./Settings";
 import { useWorkspace } from "./useWorkspace";
+import { useWhatsNew, WhatsNewDialog } from "./WhatsNew";
 
 type Editor =
   | { type: "task"; task?: Ticket }
@@ -41,6 +42,7 @@ export function App() {
   const { text, dateLabel, timeLabel, format } = locale;
   const {
     data,
+    existingWorkspace,
     now,
     save,
     error,
@@ -51,6 +53,7 @@ export function App() {
     dismiss,
     clear,
   } = useWorkspace();
+  const whatsNew = useWhatsNew(existingWorkspace);
   const [board, select] = useState<Board>("Aktuell");
   const [settings, configure] = useState(false);
   const [editor, edit] = useState<Editor>();
@@ -195,6 +198,7 @@ export function App() {
           <>
             <Settings
               {...props}
+              showWhatsNew={whatsNew.version ? whatsNew.reopen : undefined}
               reset={() => {
                 clear();
                 warn(false);
@@ -387,6 +391,13 @@ export function App() {
               </IconButton>
             </Stack>
           }
+        />
+      )}
+      {whatsNew.notes && whatsNew.version && (
+        <WhatsNewDialog
+          notes={whatsNew.notes}
+          version={whatsNew.version}
+          close={whatsNew.close}
         />
       )}
       {error && (

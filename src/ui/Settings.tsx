@@ -29,7 +29,13 @@ import { parseBackup, serialize, type Change } from "../data/store";
 import { Modal, Remove } from "./controls";
 import { useFormSave, type Save } from "./useWorkspace";
 
-type Props = { data: State; now: number; save: Save; reset: () => void };
+type Props = {
+  data: State;
+  now: number;
+  save: Save;
+  reset: () => void;
+  showWhatsNew?: () => void;
+};
 const order = [1, 2, 3, 4, 5, 6, 0] as const;
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -423,6 +429,11 @@ export function Settings(props: Props) {
         <Typography color="text.secondary" variant="body2" mt={1.5}>
           {text.appVersion(environment.version || text.developmentBuild)}
         </Typography>
+        {props.showWhatsNew && (
+          <Button onClick={props.showWhatsNew} sx={{ justifyContent: "start" }}>
+            {text.whatsNew}
+          </Button>
+        )}
         {environment.name === "test" && (
           <Alert severity="warning">TEST · {text.testDataOnly}</Alert>
         )}

@@ -1,0 +1,61 @@
+import { expect, it } from "vitest";
+import {
+  compareVersions,
+  releaseNotes,
+  notesThrough,
+  updateNotes,
+  type ReleaseNote,
+} from "./releaseNotes";
+
+const note = (version: string, value: string): ReleaseNote => ({
+  version,
+  changes: { de: [value], en: [value] },
+});
+const catalog = [
+  note("v0.6.0", "new"),
+  note("v0.7.0", "future"),
+  note("v0.5.2", "fix"),
+  { version: "v0.5.3", changes: { de: [], en: [] } },
+  note("v0.5.1", "already read"),
+];
+it("establishes a fresh-install baseline, and only shows current notes for an existing workspace with no known version", () => {
+  expect(updateNotes(catalog, "v0.6.0", null, false)).toEqual([]);
+  expect(updateNotes(catalog, "v0.6.0", null, true)).toEqual([catalog[0]]);
+  expect(updateNotes(catalog, "v0.6.1", null, true)).toEqual([]);
+});
+it("groups skipped user-facing versions newest first without empty or future entries", () => {
+  expect(updateNotes(catalog, "v0.6.0", "v0.5.1", true)).toEqual([
+    catalog[0],
+    catalog[2],
+  ]);
+  expect(notesThrough(catalog, "v0.6.0")).toEqual([
+    catalog[0],
+    catalog[2],
+    catalog[4],
+  ]);
+});
+it("does not display repeat, downgrade, unknown running version or empty updates", () => {
+  expect(updateNotes(catalog, "v0.6.0", "v0.6.0", true)).toEqual([]);
+  expect(updateNotes(catalog, "v0.5.1", "v0.6.0", true)).toEqual([]);
+  expect(updateNotes(catalog, "v0.5.3", "v0.5.2", true)).toEqual([]);
+  expect(updateNotes(catalog, null, "v0.5.1", true)).toEqual([]);
+  expect(updateNotes(catalog, "v0.5.0-rc.1", "v0.4.4", true)).toEqual([]);
+  expect(compareVersions("v0.10.0", "v0.9.9")).toBeGreaterThan(0);
+  expect(
+    compareVersions("v0.9007199254740993.0", "v0.9007199254740992.0"),
+  ).toBeGreaterThan(0);
+});
+it("keeps the canonical user-facing catalog unique, nonempty and aligned in both languages", () => {
+  expect(new Set(releaseNotes.map((n) => n.version)).size).toBe(
+    releaseNotes.length,
+  );
+  for (const note of releaseNotes) {
+    expect(note.version).toMatch(
+      /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/,
+    );
+    expect(note.changes.de.length).toBeGreaterThan(0);
+    expect(note.changes.de).toHaveLength(note.changes.en.length);
+    for (const text of [...note.changes.de, ...note.changes.en])
+      expect(text.trim()).not.toBe("");
+  }
+});
