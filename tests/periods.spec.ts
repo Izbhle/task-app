@@ -130,21 +130,73 @@ test("daily reminders can be dismissed independently of monthly reminders", asyn
   await expect(monthly).toHaveCount(0);
 });
 
-test("T19 the goal unit picker follows the dark palette", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" });
-  await button(page, "Vorsätze").click();
-  await button(page, "Neuer Vorsatz").click();
-  const picker = page.getByRole("combobox", { name: "Einheiten als Standard" });
-  await expect(picker).toHaveCSS("color-scheme", "dark");
-  await expect(picker.locator("option").first()).toHaveCSS(
-    "background-color",
-    "rgb(26, 48, 43)",
-  );
-  await expect(button(page, "Eine Einheit mehr").locator("..")).toHaveCSS(
-    "background-color",
-    "rgb(16, 32, 29)",
-  );
-});
+for (const scheme of ["light", "dark"] as const) {
+  test(`T12/T19 both goal unit pickers use the ${scheme} goal palette`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 320, height: 640 });
+    const dark = scheme === "dark";
+    const tint = dark ? "rgb(53, 43, 72)" : "rgb(240, 234, 251)";
+    const accent = dark ? "rgb(205, 177, 255)" : "rgb(113, 64, 176)";
+    const paper = dark ? "rgb(26, 48, 43)" : "rgb(255, 255, 255)";
+    const text = dark ? "rgb(239, 250, 245)" : "rgb(20, 55, 46)";
+    const fewer = button(page, "Eine Einheit weniger");
+    const more = button(page, "Eine Einheit mehr");
+    async function checkPalette(label: string) {
+      const picker = page.getByRole("combobox", { name: label });
+      await expect(picker).toBeVisible();
+      await expect(picker).toHaveCSS("color-scheme", scheme);
+      await expect(picker).toHaveCSS("background-color", tint);
+      await expect(picker).toHaveCSS("color", accent);
+      await expect(more.locator("..")).toHaveCSS("background-color", tint);
+      await expect(more).toHaveCSS("color", accent);
+      await expect(picker.locator("option").first()).toHaveCSS(
+        "background-color",
+        paper,
+      );
+      await expect(picker.locator("option").first()).toHaveCSS("color", text);
+      await expect(more.locator("..")).toHaveJSProperty(
+        "scrollWidth",
+        await more.locator("..").evaluate((el) => el.clientWidth),
+      );
+      return picker;
+    }
+
+    await button(page, "Vorsätze").click();
+    await button(page, "Neuer Vorsatz").click();
+    await page.getByLabel("Titel", { exact: true }).fill("Training");
+    const standard = await checkPalette("Einheiten als Standard");
+    await expect(fewer).toBeDisabled();
+    await expect(fewer).not.toHaveCSS("color", accent);
+    await more.click();
+    await expect(standard).toHaveValue("2");
+    await expect(fewer).toHaveCSS("color", accent);
+    await standard.selectOption("50");
+    await expect(more).toBeDisabled();
+    await expect(more).not.toHaveCSS("color", accent);
+    await standard.selectOption("3");
+    await page.keyboard.press("Tab");
+    await standard.focus();
+    await expect(standard).toBeFocused();
+    await expect(standard).toHaveCSS("outline-color", accent);
+    await expect(standard).toHaveCSS("outline-width", "2px");
+    await button(page, "Speichern").click();
+
+    await button(page, "Aktuell").click();
+    await page.getByText("Training", { exact: true }).click();
+    await button(page, "Wochenziel ändern").click();
+    const current = await checkPalette("Einheiten für diesen Zeitraum");
+    await expect(current).toHaveValue("3");
+    await expect(fewer).toHaveCSS("color", accent);
+    await fewer.click();
+    await expect(current).toHaveValue("2");
+    await button(page, "Speichern").click();
+    await expect(page.getByText("0 von 2 Einheiten")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("0 von 2 Einheiten")).toBeVisible();
+  });
+}
 
 test("weekly units have a temporary target, undo, offline progress and a final action", async ({
   page,
