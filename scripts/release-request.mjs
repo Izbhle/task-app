@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import {
   assertLiveState,
   canonicalPrs,
+  firstRolloutContext,
+  firstRolloutReceipt,
   validateTransition,
 } from "./deploy-site.mjs";
 import { verifyCutover } from "./deployment-guard.mjs";
@@ -82,7 +84,11 @@ export function parseRequest(body) {
   } else if (request.target === "test") {
     if (
       request.expectedState === "legacy-v0.4.4" ||
-      request.acceptedCandidate !== "ISOLATED-CONTEXT" ||
+      !["ISOLATED-CONTEXT", firstRolloutContext].includes(
+        request.acceptedCandidate,
+      ) ||
+      (request.acceptedCandidate === firstRolloutContext &&
+        request.expectedState !== firstRolloutReceipt) ||
       acceptedPrs.length ||
       request.evidenceSha256
     )
@@ -333,6 +339,14 @@ export async function verifyReleaseRequest(
   if (operation === "deploy" && tagged !== sha)
     throw new Error("Deploy requires a separately created exact tag");
   await verifyCheck(sha, "push", get);
+  if (
+    target === "test" &&
+    request.acceptedCandidate === firstRolloutContext &&
+    state?.test !== null
+  )
+    throw new Error(
+      "Existing-context decision is limited to the first rollout",
+    );
   const existing = state?.[target];
   if (existing?.tag === tag && existing.sha === sha) {
     if (tagged !== sha)

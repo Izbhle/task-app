@@ -19,6 +19,13 @@ export const legacyCutoverMarker = {
   snapshotSha256: digest(JSON.stringify(legacyWindow)),
 };
 
+// Separate, first-rollout-only context decision; not the historical rerun
+// exception. Bind it to the actual verified bootstrap receipt, not any
+// future stable state or already deployed candidate.
+export const firstRolloutContext = "EXISTING-CONTEXT-FIRST-ROLLOUT";
+export const firstRolloutReceipt =
+  "f2960637da730770c15c22096afe0318896550cbc0527b3dbf8dfb369712961a";
+
 const safePath = (path) =>
   /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$/.test(
     path,
@@ -69,7 +76,8 @@ function validateRelease(record, environment) {
     !(environment === "prod" ? stable : candidate).test(record.tag) ||
     !shaPattern.test(record.sha) ||
     record.routing !== "scoped-v1" ||
-    (environment === "test" && record.context !== "isolated") ||
+    (environment === "test" &&
+      !["isolated", "existing-first-rollout"].includes(record.context)) ||
     !record.files ||
     typeof record.files !== "object" ||
     Array.isArray(record.files)
@@ -230,6 +238,7 @@ export function validateTransition(
     tag,
     sha,
     acceptedCandidate,
+    expectedState,
     includedPrs,
     acceptedPrs,
     evidenceSha256,
@@ -269,16 +278,28 @@ export function validateTransition(
     throw new Error(
       "Routing bootstrap has not completed; no candidate may be published",
     );
+  if (
+    target === "test" &&
+    acceptedCandidate === firstRolloutContext &&
+    (expectedState !== firstRolloutReceipt ||
+      state.test !== null ||
+      state.prod.bootstrap !== true ||
+      state.prod.tag !== baseline.tag ||
+      state.prod.sha !== baseline.sha)
+  )
+    throw new Error(
+      "Existing-context decision is limited to the first rollout",
+    );
   const previous = state[target];
   if (previous?.tag === tag && previous.sha === sha) return "noop";
   if (target === "test") {
     if (
-      acceptedCandidate !== "ISOLATED-CONTEXT" ||
+      !["ISOLATED-CONTEXT", firstRolloutContext].includes(acceptedCandidate) ||
       accepted.length ||
       evidenceSha256
     )
       throw new Error(
-        "Candidate release requires confirmed isolated-client rollout",
+        "Candidate release requires a confirmed permitted client context",
       );
     if (
       compare(tag, state.prod.tag) <= 0 ||
@@ -340,6 +361,7 @@ export async function composeSite({
       tag,
       sha,
       acceptedCandidate,
+      expectedState,
       includedPrs,
       acceptedPrs,
       evidenceSha256,
@@ -420,7 +442,12 @@ export async function composeSite({
       releaseRequest: requestId,
       includedPrs: canonicalPrs(includedPrs),
       ...(target === "test"
-        ? { context: "isolated" }
+        ? {
+            context:
+              acceptedCandidate === firstRolloutContext
+                ? "existing-first-rollout"
+                : "isolated",
+          }
         : {
             acceptance: {
               candidateTag: state.test.tag,

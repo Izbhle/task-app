@@ -9,6 +9,9 @@ import {
   createImmutableTag,
 } from "./release-request.mjs";
 
+import { firstRolloutContext, firstRolloutReceipt } from "./deploy-site.mjs";
+import baseline from "./legacy-v0.4.4.json" with { type: "json" };
+
 const repository = "Izbhle/task-app",
   base = "a".repeat(40),
   merge1 = "b".repeat(40),
@@ -85,7 +88,7 @@ function fixture({
     if (args[0] === "rev-list") return merge1 + "\n" + merge2;
     if (args[0] === "show")
       return args[3] === merge1
-        ? base + " " + head1
+        ? state.prod.sha + " " + head1
         : nonMerge
           ? merge1
           : merge1 + " " + head2;
@@ -362,4 +365,49 @@ test("new candidate must descend from the retained candidate revision", async ()
       fixture({ event, state: retained, rollback: true }),
     ),
   );
+});
+
+test("existing context is truthful only for the exact first bootstrap receipt", async () => {
+  const request = {
+    ...candidateRequest,
+    acceptedCandidate: firstRolloutContext,
+    expectedState: firstRolloutReceipt,
+  };
+  deepEqual(parseRequest(body(request)), request);
+  throws(() => parseRequest(body({ ...request, expectedState: digest })));
+  throws(() =>
+    parseRequest(
+      body({ ...productionRequest, acceptedCandidate: firstRolloutContext }),
+    ),
+  );
+  const state = {
+    prod: { tag: baseline.tag, sha: baseline.sha, bootstrap: true },
+    test: null,
+  };
+  const event = eventFor(request);
+  deepEqual(
+    (await verifyReleaseRequest(event, fixture({ event, state }))).includedPrs,
+    [13, 14],
+  );
+  const tagEvent = eventFor({ ...request, operation: "tag" });
+  equal(
+    (
+      await verifyReleaseRequest(
+        tagEvent,
+        fixture({ event: tagEvent, state, tagged: null }),
+      )
+    ).operation,
+    "tag",
+  );
+  for (const invalidState of [
+    { ...state, prod: { ...state.prod, bootstrap: false } },
+    { ...state, prod: { ...state.prod, sha: base } },
+    {
+      ...state,
+      test: { tag: request.tag, sha: request.sha, includedPrs: [13, 14] },
+    },
+  ])
+    await rejects(
+      verifyReleaseRequest(event, fixture({ event, state: invalidState })),
+    );
 });
