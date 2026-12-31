@@ -6,15 +6,12 @@ import {
   Box,
   Button,
   IconButton,
-  Snackbar,
-  Stack,
   Typography,
 } from "@mui/material";
-import { Check, Plus, Settings as Gear, X } from "lucide-react";
+import { Check, Plus, Settings as Gear } from "lucide-react";
 import { registerScopedWorker } from "../worker";
 import { useEnvironment } from "./EnvironmentProvider";
 import { useLocale } from "../i18n/LanguageProvider";
-import { messageText } from "../i18n/locale";
 import { frequencies, periodStart } from "../domain/calendar";
 import { type Goal, type Ticket } from "../domain/model";
 import { critical, draw, reasons } from "../domain/schedule";
@@ -23,6 +20,7 @@ import { GoalEditor, TaskEditor } from "./Editors";
 import { Modal, Picker } from "./controls";
 import { Settings } from "./Settings";
 import { useWorkspace } from "./useWorkspace";
+import { Notifications } from "./Notifications";
 import { useWhatsNew, WhatsNewDialog } from "./WhatsNew";
 import { updateHeld } from "./updateSafety";
 
@@ -50,6 +48,7 @@ export function App() {
     setError,
     refresh,
     notice,
+    notices,
     notify,
     dismiss,
     clear,
@@ -195,6 +194,14 @@ export function App() {
           {settings ? <Check /> : <Gear size={23} />}
         </IconButton>
       </header>
+      {notice && (
+        <Notifications
+          notices={notices}
+          permanentUndo={data.permanentUndo}
+          save={save}
+          dismiss={dismiss}
+        />
+      )}
       <main
         className="frame"
         ref={scroller}
@@ -353,51 +360,6 @@ export function App() {
       )}
       {editor?.type === "goal" && (
         <GoalEditor {...props} goal={editor.goal} currentPeriod={active} />
-      )}
-      {notice && (
-        <Snackbar
-          sx={{
-            "&.MuiSnackbar-root": {
-              top: "calc(10px + env(safe-area-inset-top))",
-              right: { xs: "76px", sm: "auto" },
-            },
-            "& .MuiSnackbarContent-root": { minWidth: 0, paddingBlock: 0 },
-            "& .MuiSnackbarContent-action": { paddingLeft: 0 },
-          }}
-          key={notice.key}
-          open
-          autoHideDuration={
-            notice.undo ? (data.permanentUndo ? null : 10000) : 3000
-          }
-          onClose={(_, reason) => {
-            if (reason !== "clickaway") dismiss();
-          }}
-          anchorOrigin={{ horizontal: "center", vertical: "top" }}
-          message={
-            <span role="status">{messageText(notice.text, locale)}</span>
-          }
-          action={
-            <Stack direction="row">
-              {notice.undo && (
-                <Button
-                  color="inherit"
-                  onClick={async () => {
-                    if (notice.undo && (await save(notice.undo))) dismiss(true);
-                  }}
-                >
-                  {text.undo}
-                </Button>
-              )}
-              <IconButton
-                color="inherit"
-                aria-label={text.close}
-                onClick={() => dismiss()}
-              >
-                <X size={18} />
-              </IconButton>
-            </Stack>
-          }
-        />
       )}
       {whatsNew.notes && whatsNew.version && (
         <WhatsNewDialog

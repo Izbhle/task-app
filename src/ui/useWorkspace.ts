@@ -7,7 +7,12 @@ import { RuleError } from "../domain/changes";
 import type { Message, TextKey } from "../i18n/locale";
 import { holdUpdate } from "./updateSafety";
 
-type Notice = { text: Message; key: number; undo?: Change; undoGroup?: string };
+export type Notice = {
+  text: Message;
+  key: number;
+  undo?: Change;
+  undoGroup?: string;
+};
 export type Save = (
   change: Change,
   message?: Message,
@@ -108,19 +113,21 @@ export function useWorkspace() {
     notify,
     refresh,
     notice,
+    notices,
     // Dismissing a unit without undoing it leaves earlier inverses for that goal stale.
-    dismiss: (undone = false) => {
-      if (!notice) return;
-      setNotices((list) =>
-        list.filter(
+    dismiss: (key: number, undone = false) => {
+      setNotices((list) => {
+        const target = list.find((n) => n.key === key);
+        if (!target) return list;
+        return list.filter(
           (n) =>
-            n.key !== notice.key &&
+            n.key !== key &&
             (undone ||
-              !notice.undoGroup ||
-              n.key > notice.key ||
-              n.undoGroup !== notice.undoGroup),
-        ),
-      );
+              !target.undoGroup ||
+              n.key > key ||
+              n.undoGroup !== target.undoGroup),
+        );
+      });
     },
     clear: () => setNotices([]),
   };
