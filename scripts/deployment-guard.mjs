@@ -115,17 +115,61 @@ export function boundedCutoverAllowed(
   );
 }
 
-async function get(path) {
-  const response = await fetch(api + path, {
-    cache: "no-store",
-    headers: { "X-GitHub-Api-Version": "2022-11-28" },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok)
+// Use the existing read-scoped job token. Never send it to a caller-selected
+// host, arbitrary API path or redirect, and never print a response body.
+export async function readHistoricalRunsPage(
+  path,
+  { fetcher = fetch, token = process.env.GH_TOKEN } = {},
+) {
+  if (
+    typeof path !== "string" ||
+    /\s/.test(path) ||
+    !/^\/actions\/runs\?event=(workflow_run|push)&per_page=100&page=([1-9]|10)$/.test(
+      path,
+    )
+  )
+    throw new Error("Invalid historical release inventory endpoint");
+  if (typeof token !== "string" || !token || /\s/.test(token))
     throw new Error(
-      "Cannot verify historical release runs: " + response.status,
+      "Missing or invalid job-scoped GitHub token for historical inventory",
     );
-  return response.json();
+  let response;
+  try {
+    response = await fetcher(api + path, {
+      method: "GET",
+      cache: "no-store",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new Error("Cannot reach historical release inventory");
+  }
+  if (!response.ok) {
+    // Limit diagnostics to HTTP status and allowlisted numeric rate metadata.
+    // These describe the response without guessing its cause or exposing body,
+    // arbitrary header contents, credentials or other internal request data.
+    const fields = ["x-ratelimit-remaining", "retry-after"]
+      .map((name) => [name, response.headers?.get(name)])
+      .filter(
+        ([, value]) => typeof value === "string" && /^[0-9]{1,12}$/.test(value),
+      )
+      .map(([name, value]) => name + "=" + value);
+    throw new Error(
+      "Cannot verify historical release runs: " +
+        response.status +
+        (fields.length ? " (" + fields.join(", ") + ")" : ""),
+    );
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("Invalid historical release inventory response");
+  }
 }
 async function completeRuns(event, read) {
   const runs = [];
@@ -155,7 +199,7 @@ async function completeRuns(event, read) {
 export async function verifyCutover(
   state,
   request,
-  { read = get, now = Date.now() } = {},
+  { read = readHistoricalRunsPage, now = Date.now() } = {},
 ) {
   // The caller has already checked every served byte of the expected baseline
   // or deployment receipt. Re-read all historical publish-capable runs now.
