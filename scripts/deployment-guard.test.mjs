@@ -28,7 +28,7 @@ const continuation = {
 const testRequest = {
   operation: "tag",
   target: "test",
-  tag: "v0.5.0-rc.1",
+  tag: "v0.5.0",
   sha: "a".repeat(40),
   expectedState: "b".repeat(64),
   acceptedCandidate: "ISOLATED-CONTEXT",

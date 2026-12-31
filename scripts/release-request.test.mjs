@@ -22,7 +22,7 @@ const repository = "Izbhle/task-app",
 const candidateRequest = {
   operation: "deploy",
   target: "test",
-  tag: "v0.5.0-rc.1",
+  tag: "v0.5.0",
   sha: merge2,
   expectedState: digest,
   acceptedCandidate: "ISOLATED-CONTEXT",
@@ -33,7 +33,7 @@ const productionRequest = {
   ...candidateRequest,
   target: "prod",
   tag: "v0.5.0",
-  acceptedCandidate: "v0.5.0-rc.1@" + merge2,
+  acceptedCandidate: "v0.5.0@" + merge2,
   acceptedPrs: [14, 13],
   evidenceSha256: digest,
 };
@@ -72,6 +72,8 @@ function fixture({
   badCheck = false,
   nonMerge = false,
   rollback = false,
+  otherVersion = false,
+  otherAnnotated = false,
 } = {}) {
   const calls = [];
   const runGit = (...args) => {
@@ -82,6 +84,12 @@ function fixture({
       return "";
     }
     if (args[0] === "ls-remote") {
+      if (args[3] === "refs/tags/v*")
+        return otherVersion
+          ? merge2 + "\trefs/tags/v0.5.9"
+          : otherAnnotated
+            ? head1 + "\trefs/tags/v0.5.9\n" + merge2 + "\trefs/tags/v0.5.9^{}"
+            : "";
       if (!tagged) return "";
       return tagged + "\t" + args[3] + "^{}";
     }
@@ -146,7 +154,9 @@ test("strict request schema, no unknown data or untrusted comment edits", () => 
   for (const request of [
     { ...candidateRequest, notes: "private text" },
     { ...candidateRequest, sha: "main" },
-    { ...candidateRequest, tag: "v0.5.0" },
+    { ...candidateRequest, tag: "v0.5.0-rc.1" },
+    { ...productionRequest, operation: "tag" },
+    { ...productionRequest, acceptedCandidate: "v0.5.0-rc.1@" + merge2 },
     { ...productionRequest, evidenceSha256: "" },
     { ...productionRequest, acceptedPrs: [13, 13] },
     { ...candidateRequest, acceptedCandidate: "" },
@@ -207,11 +217,17 @@ test("independently resolves every exact merge and latest passing PR/main checks
   );
   await rejects(verifyReleaseRequest(event, fixture({ event, tagged: head1 })));
   await rejects(verifyReleaseRequest(event, fixture({ event, tagged: null })));
+  await rejects(
+    verifyReleaseRequest(event, fixture({ event, otherVersion: true })),
+  );
+  await rejects(
+    verifyReleaseRequest(event, fixture({ event, otherAnnotated: true })),
+  );
 });
 test("production requires the same candidate and attested full PR set", async () => {
   const state = {
     prod: { tag: "v0.4.4", sha: base },
-    test: { tag: "v0.5.0-rc.1", sha: merge2, includedPrs: [13, 14] },
+    test: { tag: "v0.5.0", sha: merge2, includedPrs: [13, 14] },
   };
   const event = eventFor(productionRequest);
   deepEqual(
@@ -221,13 +237,22 @@ test("production requires the same candidate and attested full PR set", async ()
   for (const bad of [
     { ...productionRequest, acceptedPrs: [13] },
     { ...productionRequest, acceptedPrs: [13, 14, 15] },
-    { ...productionRequest, acceptedCandidate: "v0.5.0-rc.2@" + merge2 },
+    { ...productionRequest, acceptedCandidate: "v0.5.1@" + merge2 },
   ]) {
     const altered = eventFor(bad);
     await rejects(
       verifyReleaseRequest(altered, fixture({ event: altered, state })),
     );
   }
+  await rejects(
+    verifyReleaseRequest(
+      event,
+      fixture({
+        event,
+        state: { ...state, test: { ...state.test, tag: "v0.5.0-rc.1" } },
+      }),
+    ),
+  );
   await rejects(
     verifyReleaseRequest(
       event,
@@ -244,7 +269,8 @@ test("explicit tag creation never deploys, reconciles existing tag and never mov
   const request = await verifyReleaseRequest(event, deps);
   const calls = [];
   let tag = null;
-  const runGit = (...args) => (tag ? tag + "\t" + args[3] + "^{}" : "");
+  const runGit = (...args) =>
+    args[3] === "refs/tags/v*" ? "" : tag ? tag + "\t" + args[3] + "^{}" : "";
   const api = async (path, method, payload) => {
     calls.push({ path, method, payload });
     if (path === "/git/tags") return { sha: head1 };
@@ -260,12 +286,22 @@ test("explicit tag creation never deploys, reconciles existing tag and never mov
     ["/git/tags", "/git/refs"],
   );
   equal(calls[0].payload.object, merge2);
-  equal(calls[1].payload.ref, "refs/tags/v0.5.0-rc.1");
+  equal(calls[1].payload.ref, "refs/tags/v0.5.0");
   equal(await createImmutableTag(request, { runGit, api }), false);
   tag = head2;
   await rejects(createImmutableTag(request, { runGit, api }));
   await rejects(
     createImmutableTag({ ...request, operation: "deploy" }, { runGit, api }),
+  );
+  await rejects(
+    createImmutableTag(request, {
+      api,
+      runGit: (...args) =>
+        args[3] === "refs/tags/v*" ? merge2 + "\trefs/tags/v0.5.9" : "",
+    }),
+  );
+  await rejects(
+    createImmutableTag({ ...request, target: "prod" }, { runGit, api }),
   );
   equal(calls.length, 2);
 });
@@ -354,10 +390,10 @@ test("a green different PR sharing the SHA cannot mask actual PR failure", async
   );
 });
 test("new candidate must descend from the retained candidate revision", async () => {
-  const event = eventFor({ ...candidateRequest, tag: "v0.5.0-rc.2" });
+  const event = eventFor({ ...candidateRequest, tag: "v0.5.1" });
   const retained = {
     prod: { tag: "v0.4.4", sha: base },
-    test: { tag: "v0.5.0-rc.1", sha: "f".repeat(40), includedPrs: [13, 14] },
+    test: { tag: "v0.5.0", sha: "f".repeat(40), includedPrs: [13, 14] },
   };
   await rejects(
     verifyReleaseRequest(

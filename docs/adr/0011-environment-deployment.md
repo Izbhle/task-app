@@ -2,6 +2,8 @@
 
 Owner-approved routine policy · 2026-12-30. Implementation proposed until independently reviewed, CI passes and the exceptional cutover is resolved. Supersedes [0006](0006-tagged-pages.md) only after the safe transition is merged and active. Extends [0001](0001-offline-pwa.md) and [0002](0002-local-database.md).
 
+The single-tag delivery refinement is defined in [ADR 0012](0012-single-version-tag.md). The historical first rollout below is retained for audit; references to creating RC/stable tag pairs are superseded by ADR 0012 for future releases.
+
 ## Context and decision
 
 Keep one existing GitHub Pages site and the stable production URL. A candidate revision may coexist at /task-app/test/. Build the React application once per revision using relative assets; packaging adds static environment/version metadata, an environment-specific manifest, icons and worker. Promotion verifies the compiled application assets are byte-identical to the accepted candidate. No runtime service or environment-specific source build.

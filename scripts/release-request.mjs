@@ -16,9 +16,7 @@ const repository = "Izbhle/task-app",
 const apiBase = "https://api.github.com/repos/" + repository;
 const shaPattern = /^[a-f0-9]{40}$/;
 const digest = /^[a-f0-9]{64}$/;
-const stable = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
-const candidate =
-  /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$/;
+const regularVersion = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 const number = (n) => Number.isSafeInteger(n) && n > 0;
 const sameLogin = (value) =>
   typeof value === "string" && value.toLowerCase() === owner.toLowerCase();
@@ -57,7 +55,7 @@ export function parseRequest(body) {
     !["tag", "deploy"].includes(request.operation) ||
     !["bootstrap", "test", "prod"].includes(request.target) ||
     typeof request.tag !== "string" ||
-    !(request.target === "test" ? candidate : stable).test(request.tag) ||
+    !regularVersion.test(request.tag) ||
     typeof request.sha !== "string" ||
     !shaPattern.test(request.sha) ||
     typeof request.expectedState !== "string" ||
@@ -95,10 +93,9 @@ export function parseRequest(body) {
       throw new Error("Invalid test request");
   } else {
     if (
+      request.operation !== "deploy" ||
       request.expectedState === "legacy-v0.4.4" ||
-      !/^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*@[a-f0-9]{40}$/.test(
-        request.acceptedCandidate,
-      ) ||
+      request.acceptedCandidate !== request.tag + "@" + request.sha ||
       !acceptedPrs.length ||
       !digest.test(request.evidenceSha256)
     )
@@ -312,6 +309,32 @@ function remoteTag(tag, runGit = git) {
     null
   );
 }
+// A version is an identity, not a deployment stage. Inspect the complete
+// regular tag inventory (including peeled annotated tags), never use it to
+// infer the deployed production version.
+function assertUniqueVersionRevision(tag, sha, runGit = git) {
+  const versions = new Map();
+  for (const line of runGit("ls-remote", "--tags", "origin", "refs/tags/v*")
+    .split("\n")
+    .filter(Boolean)) {
+    const [object, ref] = line.split("\t");
+    if (!shaPattern.test(object) || !ref?.startsWith("refs/tags/v"))
+      throw new Error("Unexpected version tag reference");
+    const peeled = ref.endsWith("^{}");
+    const name = ref.slice("refs/tags/".length, peeled ? -3 : undefined);
+    if (!regularVersion.test(name)) continue; // historical RCs are not new identities
+    const entry = versions.get(name) ?? {};
+    const key = peeled ? "commit" : "object";
+    if (entry[key]) throw new Error("Duplicate version tag reference");
+    entry[key] = object;
+    versions.set(name, entry);
+  }
+  for (const [name, entry] of versions) {
+    if (!entry.object) throw new Error("Incomplete version tag reference");
+    if (name !== tag && (entry.commit ?? entry.object) === sha)
+      throw new Error("Revision already has regular version " + name);
+  }
+}
 export async function verifyReleaseRequest(
   event,
   {
@@ -338,6 +361,7 @@ export async function verifyReleaseRequest(
     throw new Error("Tag already identifies another revision; never move it");
   if (operation === "deploy" && tagged !== sha)
     throw new Error("Deploy requires a separately created exact tag");
+  if (target !== "bootstrap") assertUniqueVersionRevision(tag, sha, runGit);
   await verifyCheck(sha, "push", get);
   if (
     target === "test" &&
@@ -360,7 +384,7 @@ export async function verifyReleaseRequest(
       includedPrs: existing.includedPrs ?? [],
     };
   }
-  // A new RC may extend, but not silently roll back, a retained candidate.
+  // A new tested revision may extend, but not silently roll back, a retained candidate.
   // Correcting a candidate uses a descendant revision; deliberate rollback is
   // outside the routine release policy.
   if (target === "test" && state?.test)
@@ -386,12 +410,13 @@ export async function createImmutableTag(
 ) {
   if (
     request.operation !== "tag" ||
-    !["test", "prod"].includes(request.target) ||
+    request.target !== "test" ||
     !shaPattern.test(request.sha) ||
-    !(request.target === "test" ? candidate : stable).test(request.tag) ||
+    !regularVersion.test(request.tag) ||
     !number(request.requestId)
   )
     throw new Error("Not an explicit tag request");
+  assertUniqueVersionRevision(request.tag, request.sha, runGit);
   const current = remoteTag(request.tag, runGit);
   if (current === request.sha) return false;
   if (current !== null)
