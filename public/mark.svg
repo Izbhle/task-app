@@ -1,17 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#066450"/>
-  <g fill="#A8E8CE">
-    <circle cx="154" cy="377" r="29"/>
-    <circle cx="154" cy="377" r="12" fill="#066450"/>
-    <circle cx="194" cy="341" r="10"/>
-    <circle cx="190" cy="307" r="11"/>
-    <circle cx="159" cy="291" r="12"/>
-    <circle cx="125" cy="279" r="13"/>
-    <circle cx="101" cy="251" r="14"/>
-    <circle cx="104" cy="212" r="15"/>
-    <circle cx="136" cy="186" r="16"/>
-    <circle cx="179" cy="189" r="17"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Task-app (B, light)</title>
+  <desc id="description">A check with a folding outward repeat arrow.</desc>
+  <!-- Original geometry from the owner's sketch; Lucide Check and Repeat2 are stylistic references. -->
+  <defs>
+    <!-- Source follows the finishing arm's inner line x-y=160.311923.
+         The shade fades along the starting arm, away from that finishing edge. -->
+    <linearGradient id="cast-shadow" gradientUnits="userSpaceOnUse" x1="265.155961" y1="104.844039" x2="233.336156" y2="136.663844">
+      <stop offset="0" stop-color="#485e52" stop-opacity=".36"/>
+      <stop offset=".45" stop-color="#485e52" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#485e52" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="starting-side"><path d="M0 0H160.311923L512 351.688077V512H0Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#f3f6f3"/>
+  <g transform="translate(-1 1)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 1.25px centerline fillet plus 16.75px stroke radius = the check's 18px corner radius. -->
+    <path d="M91 279 276.116117 93.883883 A1.25 1.25 0 0 1 277.883883 93.883883 L409.883883 225.883883" fill="none" stroke="#99a59e" stroke-width="33.5"/>
+    <path d="M91 279 276.116117 93.883883 A1.25 1.25 0 0 1 277.883883 93.883883 L409.883883 225.883883" fill="none" stroke="url(#cast-shadow)" stroke-width="33.5" clip-path="url(#starting-side)"/>
+    <path d="M355.883883 225.883883H409.883883V171.883883" fill="none" stroke="#99a59e" stroke-width="33.5"/>
+    <!-- The visible arrow point is collinear with the check's outer edge. -->
+    <path d="M157 359 216 418 352 282" fill="none" stroke="#066450" stroke-width="36"/>
   </g>
-  <rect x="218" y="130" width="202" height="202" rx="50" fill="none" stroke="#FFF" stroke-width="21"/>
-  <path d="M266 230 304 270 374 190" stroke="#FFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 </svg>

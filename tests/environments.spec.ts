@@ -55,6 +55,52 @@ test("prod and test coexist under one origin and stay independent offline", asyn
     await (await candidate.request.get("./test/icon-192.png")).body(),
   );
 
+  // Theme-specific browser artwork; installed icon remains deliberately static.
+  for (const [view, scope] of [
+    [page, "/task-app/"],
+    [candidate, "/task-app/test/"],
+  ] as const) {
+    for (const scheme of ["light", "dark"] as const) {
+      await view.emulateMedia({ colorScheme: scheme });
+      const chosen = await view.evaluate(
+        () =>
+          [...document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')]
+            .filter((link) => !link.media || matchMedia(link.media).matches)
+            .at(-1)?.href,
+      );
+      expect(new URL(chosen!).pathname).toBe(
+        scope + (scheme === "dark" ? "mark-dark.svg" : "mark.svg"),
+      );
+    }
+    const touch = await view
+      .locator('link[rel="apple-touch-icon"]')
+      .getAttribute("href");
+    expect(new URL(touch!, view.url()).pathname).toBe(
+      scope + "apple-touch-icon.png",
+    );
+    for (const [file, size] of [
+      ["apple-touch-icon.png", 180],
+      ["icon-192.png", 192],
+      ["icon-512.png", 512],
+    ] as const) {
+      const bytes = await (await view.request.get(scope + file)).body();
+      expect(bytes.readUInt32BE(16)).toBe(size);
+      expect(bytes.readUInt32BE(20)).toBe(size);
+    }
+  }
+  const prodLight = await (await page.request.get("/task-app/mark.svg")).text();
+  const prodDark = await (
+    await page.request.get("/task-app/mark-dark.svg")
+  ).text();
+  expect(prodLight).toContain('stroke-width="33.5"');
+  expect(prodDark).toContain('stroke-width="31"');
+  expect(prodLight).not.toBe(prodDark);
+  for (const mark of ["mark.svg", "mark-dark.svg"]) {
+    expect(
+      await (await candidate.request.get("/task-app/test/" + mark)).text(),
+    ).toContain("TEST");
+  }
+
   await button(candidate, "Aufgabenpool").click();
   await expect(candidate.getByText("Production fixture")).toHaveCount(0);
   await plan(candidate, "Synthetic candidate");
@@ -92,6 +138,23 @@ test("prod and test coexist under one origin and stay independent offline", asyn
   await button(offlineTest, "Task pool").click();
   await expect(offlineTest.getByText("Synthetic candidate")).toBeVisible();
   await expect(offlineTest.getByText("Production fixture")).toHaveCount(0);
+  for (const view of [prod, offlineTest]) {
+    const cachedIcons = await view.evaluate(async () =>
+      Promise.all(
+        [
+          "mark.svg",
+          "mark-dark.svg",
+          "apple-touch-icon.png",
+          "icon-192.png",
+          "icon-512.png",
+        ].map(async (file) => {
+          const response = await fetch(new URL(file, location.href));
+          return response.ok && (await response.arrayBuffer()).byteLength > 0;
+        }),
+      ),
+    );
+    expect(cachedIcons).toEqual([true, true, true, true, true]);
+  }
 });
 
 test("wrong environment config fails closed before opening a workspace", async ({

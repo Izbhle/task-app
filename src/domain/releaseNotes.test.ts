@@ -83,3 +83,10 @@ it("includes the final pulse and single completion action along with the actual 
   );
   expect(notes[2].changes.en.join(" ")).toContain("Clearer labels");
 });
+
+it("shows the approved icon note only for the new version", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.3", "v0.8.2", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.3"]);
+  expect(notes[0].changes.en[0]).toContain("new app icon");
+  expect(notes[0].changes.de[0]).toContain("neues App-Symbol");
+});
