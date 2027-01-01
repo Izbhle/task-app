@@ -32,3 +32,7 @@ Your tasks and goals are stored locally in the browser or installed app. There i
 [User guide: everyday use, updates, backups and recovery](docs/user-guide.md)
 
 [Developer documentation](docs/development.md)
+
+## License
+
+The current repository is source-available under [PolyForm Noncommercial 1.0.0](LICENSE), which limits commercial use. Earlier MIT grants and third-party licenses remain unchanged; see the [notices](NOTICE).
