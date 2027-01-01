@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { expect, test, type Page } from "@playwright/test";
 
 function button(page: Page, name: string) {
@@ -7,6 +8,7 @@ function button(page: Page, name: string) {
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-01-30T12:15:00+01:00"));
   await page.goto("./");
+  await skipFirstTour(page);
 });
 
 test("clears saved start and deadline dates using the editor buttons", async ({
@@ -20,7 +22,7 @@ test("clears saved start and deadline dates using the editor buttons", async ({
   const clearStart = button(page, "Startdatum löschen");
   const clearDeadline = button(page, "Frist löschen");
 
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
   await page.getByLabel("Titel", { exact: true }).fill(title);
   await button(page, "Weitere Optionen").click();
@@ -28,7 +30,7 @@ test("clears saved start and deadline dates using the editor buttons", async ({
   await deadline.fill("2027-02-05");
   await time.fill("16:30");
   await important.check();
-  await button(page, "Einplanen").click();
+  await button(page, "Zum Aufgabenpool hinzufügen").click();
 
   await page.getByText(title, { exact: true }).click();
   await button(page, "Bearbeiten").click();
@@ -46,7 +48,7 @@ test("clears saved start and deadline dates using the editor buttons", async ({
   await button(page, "Speichern").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await page.getByText(title, { exact: true }).click();
   await button(page, "Bearbeiten").click();
   await expect(time).toHaveValue("");
@@ -65,7 +67,7 @@ test("clears saved start and deadline dates using the editor buttons", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.reload();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await page.getByText(title, { exact: true }).click();
   await button(page, "Bearbeiten").click();
   await expect(start).toHaveValue("");
@@ -82,7 +84,7 @@ test("handles cleared native date inputs in the English editor", async ({
 }) => {
   await button(page, "Einstellungen").click();
   await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
-  await button(page, "Planned").click();
+  await button(page, "Task pool").click();
   await button(page, "New task").click();
   await button(page, "More options").click();
   const start = page.getByLabel("Available from", { exact: true });
@@ -121,7 +123,7 @@ test.describe("iPhone task fields", () => {
   });
 
   test("ends editing on an empty native picker input", async ({ page }) => {
-    await button(page, "Vorgeplant").click();
+    await button(page, "Aufgabenpool").click();
     await button(page, "Neue Aufgabe").click();
     await button(page, "Weitere Optionen").click();
     const start = page.getByLabel("Verfügbar ab", { exact: true });

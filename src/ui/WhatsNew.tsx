@@ -29,7 +29,10 @@ function acknowledge(key: string, current: string) {
   }
 }
 
-export function useWhatsNew(existingWorkspace: boolean | undefined) {
+export function useWhatsNew(
+  existingWorkspace: boolean | undefined,
+  suppressAutomatic = false,
+) {
   const { environment } = useEnvironment();
   const { version, whatsNewKey } = environment;
   const [notes, setNotes] = useState<ReleaseNote[]>();
@@ -42,6 +45,13 @@ export function useWhatsNew(existingWorkspace: boolean | undefined) {
     )
       return;
     initialized.current = true;
+    // An interrupted first-start journey is still onboarding, even if an
+    // earlier version preference already exists. Establish the latest baseline
+    // without stacking a release-notes dialog over Welcome.
+    if (suppressAutomatic) {
+      acknowledge(whatsNewKey, version);
+      return;
+    }
     try {
       const previous = localStorage.getItem(whatsNewKey);
       const next = updateNotes(
@@ -55,7 +65,7 @@ export function useWhatsNew(existingWorkspace: boolean | undefined) {
     } catch {
       // Do not guess whether this is an update when preference reads fail.
     }
-  }, [existingWorkspace, version, whatsNewKey]);
+  }, [existingWorkspace, suppressAutomatic, version, whatsNewKey]);
   function close() {
     if (isVersion(version)) acknowledge(whatsNewKey, version);
     setNotes(undefined);

@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) =>
@@ -36,6 +37,7 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
   await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("./");
+  await skipFirstTour(page);
 
   async function checkShell(scheme: keyof typeof expected) {
     const colors = expected[scheme];
@@ -52,9 +54,9 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
       "border-top-color",
       colors.line,
     );
-    await expect(button(page, "Vorgeplant")).toHaveCSS("color", colors.muted);
+    await expect(button(page, "Aufgabenpool")).toHaveCSS("color", colors.muted);
     await expect(button(page, "Aktuell")).toHaveCSS("color", colors.primary);
-    await expect(button(page, "Nächste Aufgabe")).toHaveCSS(
+    await expect(button(page, "Passende Aufgabe finden")).toHaveCSS(
       "background-color",
       colors.primary,
     );
@@ -79,7 +81,7 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
-  await page.getByLabel("Einheiten als Standard").selectOption("2");
+  await page.getByLabel("Standardziel (Anzahl)").selectOption("2");
   await button(page, "Speichern").click();
   await button(page, "Aktuell").click();
   const goal = page.locator(".tile").filter({ hasText: "Training" });
@@ -100,7 +102,7 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
   await page.getByText("Training", { exact: true }).click();
   await button(page, "Wochenziel ändern").click();
   const picker = page.getByRole("combobox", {
-    name: "Einheiten für diesen Zeitraum",
+    name: "Ziel für diesen Zeitraum (Anzahl)",
   });
   const adjacent = page.getByRole("textbox", {
     name: "Wochenziel",

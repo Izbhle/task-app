@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -5,16 +6,20 @@ function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
 async function plan(page: Page, title: string, direct = false) {
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
   const field = page.getByLabel("Titel", { exact: true });
   await expect(field).toBeFocused();
   await field.fill(title);
-  await button(page, direct ? "Direkt übernehmen" : "Einplanen").click();
+  await button(
+    page,
+    direct ? "In „Aktuell“ erstellen" : "Zum Aufgabenpool hinzufügen",
+  ).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
+  await skipFirstTour(page);
   await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
 });
 test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
@@ -32,8 +37,8 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
   const cold = await context.newPage();
   await page.close();
   await cold.goto("./");
-  await button(cold, "Nächste Aufgabe").click();
-  await button(cold, "Aufgabe ziehen").dblclick();
+  await button(cold, "Passende Aufgabe finden").click();
+  await button(cold, "Passende Aufgabe automatisch übernehmen").dblclick();
   await expect(cold.getByText("Paket holen", { exact: true })).toBeVisible();
   await expect(cold.getByText("Karte schreiben")).toHaveCount(0);
   const task = cold.getByRole("button", { name: /Paket holen/ });
@@ -51,7 +56,7 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
   await cold.getByText("Paket holen", { exact: true }).click();
   await expect(cold.getByText(notes)).toBeVisible();
   await button(cold, "Abschließen").click();
-  const archive = button(cold, "Abgeschlossen");
+  const archive = button(cold, "Archiv");
   await expect(archive.locator("svg.lucide-square-check")).toBeVisible();
   await archive.click();
   await expect(task.locator("svg.lucide-square-check")).toBeVisible();
@@ -67,25 +72,27 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
 test("T02 T15 place selection cancels and settings return to previous board", async ({
   page,
 }) => {
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Einstellungen").click();
   await button(page, "+ Ort hinzufügen").click();
   await page.getByLabel("Name", { exact: true }).fill("Büro");
   await button(page, "Speichern").click();
   await button(page, "Zurück zum Board").click();
   await expect(
-    page.getByRole("heading", { name: "Vorgeplant", exact: true }),
+    page.getByRole("heading", { name: "Aufgabenpool", exact: true }),
   ).toBeVisible();
   await button(page, "Aktuell").click();
-  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Passende Aufgabe finden").click();
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: "Büro" }).click();
   await page.keyboard.press("Escape");
   await button(page, "Abbrechen").click();
-  await button(page, "Nächste Aufgabe").click();
+  await button(page, "Passende Aufgabe finden").click();
   await expect(page.getByRole("combobox")).toHaveText("Keine Orte ausgewählt");
-  await button(page, "Aufgabe ziehen").click();
-  await expect(page.getByText("Keine Aufgaben mehr vorgeplant")).toBeVisible();
+  await button(page, "Passende Aufgabe automatisch übernehmen").click();
+  await expect(
+    page.getByText("Keine Aufgaben mehr im Aufgabenpool"),
+  ).toBeVisible();
 });
 test("T11 T12 weekly override snapshots without changing the template", async ({
   page,
@@ -105,7 +112,7 @@ test("T11 T12 weekly override snapshots without changing the template", async ({
   await page.getByLabel("Wochenziel", { exact: true }).fill("Zwei Kapitel");
   await button(page, "Speichern").click();
   await button(page, "Für diese Woche erledigt").click();
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await page.getByText("Lesen", { exact: true }).click();
   await expect(page.getByText("Zwei Kapitel", { exact: true })).toBeVisible();
   await button(page, "Vorsätze").click();
@@ -119,10 +126,10 @@ test("T19 compact dark layout, keyboard focus and axe smoke check", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await page.evaluate(() => (document.documentElement.style.fontSize = "120%"));
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
-  await button(page, "Nächste Aufgabe").press("Enter");
+  await button(page, "Passende Aufgabe finden").press("Enter");
   await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(button(page, "Nächste Aufgabe")).toBeFocused();
+  await expect(button(page, "Passende Aufgabe finden")).toBeFocused();
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
@@ -139,7 +146,7 @@ test("T04 T09 reorders and takes multiple tasks with no availability gate", asyn
     page.getByRole("main").getByRole("heading").first(),
   ).toContainText("Zweite");
   await page.reload();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await expect(
     page.getByRole("main").getByRole("heading").first(),
   ).toContainText("Zweite");
@@ -147,9 +154,9 @@ test("T04 T09 reorders and takes multiple tasks with no availability gate", asyn
   await button(page, "Bearbeiten").click();
   await page.getByLabel("Verfügbar ab", { exact: true }).fill("2099-12-01");
   await button(page, "Speichern").click();
-  await button(page, "Aufgabe übernehmen").click();
+  await button(page, "Nach „Aktuell“ verschieben").click();
   await page.getByText("Erste", { exact: true }).click();
-  await button(page, "Aufgabe übernehmen").click();
+  await button(page, "Nach „Aktuell“ verschieben").click();
   await button(page, "Aktuell").click();
   await expect(page.getByRole("main").getByRole("heading")).toHaveCount(2);
 });
@@ -170,12 +177,12 @@ test("T17 export, cancel restore, then atomically replace local data", async ({
   await input.setInputFiles(path);
   await expect(page.getByRole("dialog")).toContainText("1 Aufgaben");
   await button(page, "Abbrechen").click();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await expect(page.getByText("Später", { exact: true })).toBeVisible();
   await button(page, "Einstellungen").click();
   await input.setInputFiles(path);
   await button(page, "Alles ersetzen").click();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await expect(page.getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText("Später", { exact: true })).toHaveCount(0);
 });
@@ -189,7 +196,7 @@ test("stale editor cannot overwrite another window after a foreground refresh", 
   await page.getByLabel("Titel", { exact: true }).fill("Alter Entwurf");
   const other = await context.newPage();
   await other.goto("./");
-  await button(other, "Vorgeplant").click();
+  await button(other, "Aufgabenpool").click();
   await other.getByText("Ursprung", { exact: true }).click();
   await button(other, "Bearbeiten").click();
   await other.getByLabel("Titel", { exact: true }).fill("Aktuelle Fassung");
@@ -206,7 +213,7 @@ test("stale editor cannot overwrite another window after a foreground refresh", 
     page.getByText(/Daten wurden inzwischen geändert/),
   ).toBeVisible();
   await page.reload();
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await expect(
     page.getByText("Aktuelle Fassung", { exact: true }),
   ).toBeVisible();

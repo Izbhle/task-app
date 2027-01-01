@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) =>
@@ -14,7 +15,7 @@ async function prepareGoal(page: Page, keepUndo = true) {
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
-  await page.getByLabel("Einheiten als Standard").selectOption("3");
+  await page.getByLabel("Standardziel (Anzahl)").selectOption("3");
   await button(page, "Speichern").click();
   await button(page, "Aktuell").click();
   await page.getByText("Training", { exact: true }).click();
@@ -27,6 +28,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.emulateMedia({ colorScheme });
     await page.goto("./");
+    await skipFirstTour(page);
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "120%"),
     );
@@ -34,13 +36,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     const before = (await page.getByRole("main").boundingBox())!;
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
-    await button(page, "Nächste Aufgabe").click();
-    await button(page, "Aufgabe ziehen").click();
+    await button(page, "Passende Aufgabe finden").click();
+    await button(page, "Passende Aufgabe automatisch übernehmen").click();
 
     const region = page.getByRole("region", { name: "Meldungen" });
     const first = region.getByRole("group", { name: "Einheit abgeschlossen" });
     const second = region.getByRole("group", {
-      name: "Keine Aufgaben mehr vorgeplant",
+      name: "Keine Aufgaben mehr im Aufgabenpool",
     });
     await expect(first.getByRole("status")).toBeVisible();
     await expect(second.getByRole("status")).toBeVisible();
@@ -93,6 +95,7 @@ test("T16 dismissing a queued inverse retains the newer actionable inverse", asy
   page,
 }) => {
   await page.goto("./");
+  await skipFirstTour(page);
   await prepareGoal(page);
   for (const n of [1, 2]) {
     await button(page, "Einheit abgeschlossen").click();
@@ -119,11 +122,12 @@ test("T07 a non-undo notification still expires automatically", async ({
 }) => {
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
-  await button(page, "Nächste Aufgabe").click();
-  await button(page, "Aufgabe ziehen").click();
+  await skipFirstTour(page);
+  await button(page, "Passende Aufgabe finden").click();
+  await button(page, "Passende Aufgabe automatisch übernehmen").click();
   const region = page.getByRole("region", { name: "Meldungen" });
   await expect(region.getByRole("status")).toHaveText(
-    "Keine Aufgaben mehr vorgeplant",
+    "Keine Aufgaben mehr im Aufgabenpool",
   );
   await page.mouse.move(0, 0);
   await page.clock.runFor(3500);
@@ -135,17 +139,18 @@ test("T07 informational toasts coexist and expire from their own arrival", async
 }) => {
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
+  await skipFirstTour(page);
   const region = page.getByRole("region", { name: "Meldungen" });
   const messages = region.getByRole("group", {
-    name: "Keine Aufgaben mehr vorgeplant",
+    name: "Keine Aufgaben mehr im Aufgabenpool",
   });
-  await button(page, "Nächste Aufgabe").click();
-  await button(page, "Aufgabe ziehen").click();
+  await button(page, "Passende Aufgabe finden").click();
+  await button(page, "Passende Aufgabe automatisch übernehmen").click();
   await expect(messages).toHaveCount(1);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1500);
-  await button(page, "Nächste Aufgabe").click();
-  await button(page, "Aufgabe ziehen").click();
+  await button(page, "Passende Aufgabe finden").click();
+  await button(page, "Passende Aufgabe automatisch übernehmen").click();
   await expect(messages).toHaveCount(2);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1800);
@@ -159,6 +164,7 @@ test("T16 older undo toast expires independently while the newer one stays actio
 }) => {
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
+  await skipFirstTour(page);
   await prepareGoal(page, false);
   const region = page.getByRole("region", { name: "Meldungen" });
   const units = region.getByRole("group", { name: "Einheit abgeschlossen" });
@@ -181,6 +187,7 @@ test("T19 the permanent toast leaves covered compact board controls reachable", 
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("./");
+  await skipFirstTour(page);
   await prepareGoal(page);
   const region = page.getByRole("region", { name: "Meldungen" });
   await page.mouse.move(0, 0);

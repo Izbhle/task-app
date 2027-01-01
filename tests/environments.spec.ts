@@ -1,12 +1,13 @@
+import { skipFirstTour } from "./first-tour";
 import { expect, test, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 async function plan(page: Page, title: string) {
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
   await page.getByLabel("Titel", { exact: true }).fill(title);
-  await button(page, "Einplanen").click();
+  await button(page, "Zum Aufgabenpool hinzufügen").click();
 }
 
 test("prod and test coexist under one origin and stay independent offline", async ({
@@ -14,12 +15,14 @@ test("prod and test coexist under one origin and stay independent offline", asyn
   context,
 }) => {
   await page.goto("./");
+  await skipFirstTour(page);
   await plan(page, "Production fixture");
   await button(page, "Einstellungen").click();
   await expect(page.getByText("Offline verfügbar")).toBeVisible();
 
   const candidate = await context.newPage();
   await candidate.goto("./test/");
+  await skipFirstTour(candidate);
   await expect(candidate.locator("header")).toContainText("TEST");
   const prodManifest = await (
     await page.request.get("./manifest.webmanifest")
@@ -52,7 +55,7 @@ test("prod and test coexist under one origin and stay independent offline", asyn
     await (await candidate.request.get("./test/icon-192.png")).body(),
   );
 
-  await button(candidate, "Vorgeplant").click();
+  await button(candidate, "Aufgabenpool").click();
   await expect(candidate.getByText("Production fixture")).toHaveCount(0);
   await plan(candidate, "Synthetic candidate");
   await button(candidate, "Einstellungen").click();
@@ -80,13 +83,13 @@ test("prod and test coexist under one origin and stay independent offline", asyn
   await page.close();
   const prod = await context.newPage();
   await prod.goto("./");
-  await button(prod, "Vorgeplant").click();
+  await button(prod, "Aufgabenpool").click();
   await expect(prod.getByText("Production fixture")).toBeVisible();
   await expect(prod.getByText("Synthetic candidate")).toHaveCount(0);
   const offlineTest = await context.newPage();
   await offlineTest.goto("./test/");
   await expect(offlineTest.locator("header")).toContainText("TEST");
-  await button(offlineTest, "Planned").click();
+  await button(offlineTest, "Task pool").click();
   await expect(offlineTest.getByText("Synthetic candidate")).toBeVisible();
   await expect(offlineTest.getByText("Production fixture")).toHaveCount(0);
 });

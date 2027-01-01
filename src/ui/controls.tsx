@@ -21,6 +21,7 @@ import {
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useLocale } from "../i18n/LanguageProvider";
 import type { Place } from "../domain/model";
+import { useTour } from "./Onboarding";
 
 type PickerProps = {
   label: string;
@@ -186,15 +187,26 @@ export function Modal({
 }) {
   const id = useId();
   const { text } = useLocale();
+  const tour = useTour();
   return (
     <Dialog open onClose={close} aria-labelledby={id}>
       <DialogTitle id={id}>{title}</DialogTitle>
       <DialogContent>
         <Stack gap={2} pt={1}>
+          {tour && (
+            <Typography variant="body2" color="text.secondary">
+              {text.tourDialogHint}
+            </Typography>
+          )}
           {children}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: "wrap" }}>
+        {tour && (
+          <Button color="inherit" onClick={tour.exit}>
+            {text.tourExit}
+          </Button>
+        )}
         <Button onClick={close}>{text.cancel}</Button>
         {actions}
       </DialogActions>

@@ -1,10 +1,14 @@
 # Aufgaben und Vorsätze
 
-An iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty list. Add a task under **Vorgeplant**, then choose **Aktuell → Nächste Aufgabe → Aufgabe ziehen**. Leave the places empty to draw an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Abgeschlossen** shows outcomes.
+An iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty real workspace. On first start, an optional interactive tour guides you through the actual app with temporary practice data. Skip or complete it once; replay it in **Einstellungen**. Add a task under **Aufgabenpool**, then choose **Aktuell → Passende Aufgabe finden → Passende Aufgabe automatisch übernehmen**. Leave the places empty to select an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Archiv** shows outcomes. Existing installations are not interrupted by the tour.
 
 ## Interface language
 
 The planner starts in German. Choose **Einstellungen → Sprache → English** to switch, or **Settings → Language → Deutsch** to switch back. Both languages work offline. The choice is saved on this browser or installation. Tasks, goals, notes and your other planner data keep their original wording.
+
+## Guided practice and naming
+
+The tour uses the real planner UI and domain transactions in a disposable in-memory workspace. Nothing created, edited or completed in practice is imported into actual data; file actions and badge changes are disabled and automatic reload waits until the tour exits. Completion/skip are stored locally per installation/environment, outside exported planner data. Interrupted first-start practice starts over safely. See [ADR 0014](docs/adr/0014-onboarding.md). The canonical maintained journey is the semantic chapter list in `src/ui/Onboarding.tsx` with the localized catalog and `tests/onboarding.spec.ts` exercising real navigation and operations. When app behavior or labels change, reconcile affected steps and tests with it.
 
 ## Optional task dates
 
@@ -16,7 +20,7 @@ Choose **Vorsätze → Neuer Vorsatz → Wiederholung** or edit an existing goal
 
 Changing an open goal takes effect immediately and preserves any temporary target and notes. If it is already done or skipped, the editor shows when the new schedule will start. The archived result stays unchanged. After time away, the app records each missed open period once.
 
-Set **Einheiten als Standard** under **Vorsätze**. Use − and + or tap the number to pick 1–50 on any schedule. To adjust just this day, week or month, open the goal in **Aktuell**, choose the target edit button and change **Einheiten für diesen Zeitraum**. Each segment on the card represents one unit. The number beside the bar shows the exact count. **Einheit abgeschlossen** records one unit. The last unit uses the original completion button. The archive preserves partial counts when a period ends.
+Set **Standardziel (Anzahl)** under **Vorsätze**. Use − and + or tap the number to pick 1–50 on any schedule. To adjust just this day, week or month, open the goal in **Aktuell**, choose the target edit button and change **Ziel für diesen Zeitraum (Anzahl)**. Each segment on the card represents one unit. The number beside the bar shows the exact count. **Einheit abgeschlossen** records one unit. The last unit uses the original completion button. The archive preserves partial counts when a period ends.
 
 Existing goals start with one unit. Export before updating. This build reads v1, v2 and v3 backups and writes v3. Earlier builds cannot open upgraded data.
 

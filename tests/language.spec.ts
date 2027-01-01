@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { expect, test, type Page } from "@playwright/test";
 
 function button(page: Page, name: string) {
@@ -9,17 +10,18 @@ test("switches the UI language and keeps existing planner content", async ({
 }) => {
   await page.clock.setFixedTime(new Date("2027-01-30T12:15:00+01:00"));
   await page.goto("./");
+  await skipFirstTour(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await expect(page).toHaveTitle("Aufgaben und Vorsätze");
   await expect(page.locator("header")).toContainText("Samstag, 30. Januar");
 
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
   await page.getByLabel("Titel", { exact: true }).fill("Rechnung prüfen");
   await page
     .getByLabel("Anmerkungen", { exact: true })
     .fill("Betrag bestätigen");
-  await button(page, "Einplanen").click();
+  await button(page, "Zum Aufgabenpool hinzufügen").click();
 
   await button(page, "Einstellungen").click();
   await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
@@ -27,9 +29,9 @@ test("switches the UI language and keeps existing planner content", async ({
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("Tasks and Goals");
 
-  await button(page, "+ Add time profile").click();
+  await button(page, "+ Add time window").click();
   await expect(
-    page.getByRole("dialog", { name: "Add time profile" }),
+    page.getByRole("dialog", { name: "Add time window" }),
   ).toBeVisible();
   await expect(
     page.getByRole("group", { name: "Days of the week" }),
@@ -38,21 +40,21 @@ test("switches the UI language and keeps existing planner content", async ({
   await button(page, "Cancel").click();
 
   await button(page, "Back to board").click();
-  await expect(page.getByRole("heading", { name: "Planned" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Task pool" })).toBeVisible();
   await expect(page.locator("header")).toContainText(/Saturday.*30 January/);
   await page.getByText("Rechnung prüfen", { exact: true }).click();
   await expect(
     page.getByText("Betrag bestätigen", { exact: true }),
   ).toBeVisible();
-  await button(page, "Accept task").click();
+  await button(page, "Move to Now").click();
 
   await button(page, "Now").click();
-  await button(page, "Next task").click();
+  await button(page, "Find a matching task").click();
   await expect(
     page.getByRole("dialog", { name: "Where are you?" }),
   ).toBeVisible();
-  await button(page, "Draw task").click();
-  await expect(page.getByText("No planned tasks left")).toBeVisible();
+  await button(page, "Auto-add matching task").click();
+  await expect(page.getByText("No tasks left in the pool")).toBeVisible();
 
   await page.getByText("Rechnung prüfen", { exact: true }).click();
   await button(page, "Complete").click();
@@ -83,6 +85,7 @@ test("persists language across offline cold starts and can switch back offline",
   context,
 }) => {
   await page.goto("./");
+  await skipFirstTour(page);
   await button(page, "Einstellungen").click();
   await expect(page.getByText("Offline verfügbar")).toBeVisible();
   await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
@@ -120,9 +123,10 @@ test("English priority selection survives reload and switching back to German", 
   page,
 }) => {
   await page.goto("./");
+  await skipFirstTour(page);
   await button(page, "Einstellungen").click();
   await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
-  await button(page, "Planned").click();
+  await button(page, "Task pool").click();
   await button(page, "New task").click();
   await page.getByLabel("Title", { exact: true }).fill("Reading");
   await button(page, "More options").click();
@@ -130,17 +134,17 @@ test("English priority selection survives reload and switching back to German", 
   await priority.click();
   await page.getByRole("option", { name: "High" }).click();
   await expect(priority).toHaveText("High");
-  await button(page, "Plan").click();
+  await button(page, "Add to task pool").click();
   await expect(page.getByText("Reading", { exact: true })).toBeVisible();
   await page.reload();
-  await button(page, "Planned").click();
+  await button(page, "Task pool").click();
   await page.getByText("Reading", { exact: true }).click();
   await button(page, "Edit").click();
   await expect(priority).toHaveText("High");
   await button(page, "Cancel").click();
   await button(page, "Settings").click();
   await page.getByRole("combobox", { name: "Language" }).selectOption("de");
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await page.getByText("Reading", { exact: true }).click();
   await expect(
     page.getByRole("region").getByText("Hoch", { exact: true }),

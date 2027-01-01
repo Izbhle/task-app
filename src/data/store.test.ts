@@ -158,3 +158,56 @@ it("reports whether the workspace already existed before its first transaction, 
   expect((await independent.transact()).hadWorkspace).toBe(false);
   independent.close();
 });
+
+it("records first-run pending atomically, persists completion across reload and never puts it in a backup", async () => {
+  const db = createStore(() => now, "onboarding");
+  const first = await db.transact();
+  expect(first.onboarding).toBe("pending");
+  db.close();
+  const reopened = createStore(() => now, "onboarding");
+  expect((await reopened.transact()).onboarding).toBe("pending");
+  await reopened.finishOnboarding("completed");
+  await reopened.finishOnboarding("skipped");
+  const result = await reopened.transact();
+  expect(result.onboarding).toBe("completed");
+  expect(result.snapshot).toEqual(first.snapshot);
+  const backup = serialize(result.snapshot.data, now);
+  expect(backup).not.toContain("onboarding");
+  expect(parseBackup(backup)).toEqual(first.snapshot.data);
+  reopened.close();
+  const other = createStore(() => now, "onboarding-other");
+  expect((await other.transact()).onboarding).toBe("pending");
+  other.close();
+});
+
+it("uses the same validation, stale-write and undo rules in practice without affecting real storage", async () => {
+  const { createPracticeStore } = await import("./store");
+  const db = createStore(() => now, "practice-real");
+  const real = await db.transact(0, (s) => saveTicket(s, t, now));
+  const practice = createPracticeStore(real.snapshot.data, () => now);
+  const initial = await practice.transact();
+  const { snapshot, undo } = await practice.transact(
+    initial.snapshot.version,
+    (s, n) => draw(s, [], n),
+    true,
+  );
+  expect(snapshot.data.tasks[0].accepted).toBe(now);
+  await expect(
+    practice.transact(initial.snapshot.version, () => {}),
+  ).rejects.toThrow();
+  await expect(
+    practice.transact(snapshot.version, (s) => {
+      s.selected = [crypto.randomUUID()];
+    }),
+  ).rejects.toThrow();
+  expect((await practice.transact()).snapshot).toEqual(snapshot);
+  const reversed = await practice.transact(snapshot.version, undo);
+  expect(reversed.snapshot.data).toEqual(initial.snapshot.data);
+  // Returned snapshots are not references into the private practice store.
+  reversed.snapshot.data.tasks[0].title = "Mutated externally";
+  expect((await practice.transact()).snapshot.data).toEqual(
+    initial.snapshot.data,
+  );
+  expect((await db.transact()).snapshot).toEqual(real.snapshot);
+  db.close();
+});

@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { test, expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -123,6 +124,7 @@ const bundleVersion = (page: Page) =>
   );
 async function open(page: Page, url: string) {
   await page.goto(url);
+  await skipFirstTour(page);
   await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -151,7 +153,7 @@ async function waiting(page: Page) {
     .toBe(true);
 }
 async function draft(page: Page, title: string) {
-  await button(page, "Vorgeplant").click();
+  await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
   await page.getByLabel("Titel", { exact: true }).fill(title);
 }
@@ -167,6 +169,7 @@ test("T18 first installation never reloads simply because its worker becomes rea
       if (frame === page.mainFrame()) navigations++;
     });
     await page.goto(site.candidate);
+    await skipFirstTour(page);
     await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
@@ -191,7 +194,7 @@ test("T18 updates the installed test shell automatically on foreground and keeps
     await open(stable, site.prod);
     await page.bringToFront();
     await draft(page, "Saved before update");
-    await button(page, "Einplanen").click();
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // Let any undo opportunity expire or dismiss without altering the saved task.
     const close = button(page, "Schließen");
@@ -208,7 +211,7 @@ test("T18 updates the installed test shell automatically on foreground and keeps
     await expect.poll(() => bundleVersion(page)).toBe(second);
     await expect(page.locator("header")).toContainText("TEST");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await button(page, "Vorgeplant").click();
+    await button(page, "Aufgabenpool").click();
     await expect(
       page.getByText("Saved before update", { exact: true }),
     ).toBeVisible();
@@ -218,7 +221,7 @@ test("T18 updates the installed test shell automatically on foreground and keeps
     await expect(version(page)).toHaveAttribute("content", second);
     await expect.poll(() => bundleVersion(page)).toBe(second);
     await expect(page.locator("header")).toContainText("TEST");
-    await button(page, "Vorgeplant").click();
+    await button(page, "Aufgabenpool").click();
     await expect(
       page.getByText("Saved before update", { exact: true }),
     ).toBeVisible();
@@ -248,7 +251,7 @@ test("T18 waits for an unsaved draft and another same-environment window, then a
     const other = await context.newPage();
     await open(other, site.candidate);
     await page.bringToFront();
-    await button(page, "Einplanen").click();
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const close = button(page, "Schließen");
     if (await close.isVisible()) await close.click();
@@ -264,7 +267,7 @@ test("T18 waits for an unsaved draft and another same-environment window, then a
       timeout: 15000,
     });
     await expect.poll(() => bundleVersion(page)).toBe(second);
-    await button(page, "Vorgeplant").click();
+    await button(page, "Aufgabenpool").click();
     await expect(
       page.getByText("Unsaved draft", { exact: true }),
     ).toBeVisible();
@@ -288,16 +291,16 @@ test("T18 newer informational toast does not remove a pending undo update guard"
     await button(page, "Vorsätze").click();
     await button(page, "Neuer Vorsatz").click();
     await page.getByLabel("Titel", { exact: true }).fill("Training");
-    await page.getByLabel("Einheiten als Standard").selectOption("3");
+    await page.getByLabel("Standardziel (Anzahl)").selectOption("3");
     await button(page, "Speichern").click();
     await button(page, "Aktuell").click();
     await page.getByText("Training", { exact: true }).click();
     await button(page, "Einheit abgeschlossen").click();
     await expect(button(page, "Rückgängig")).toBeVisible();
-    await button(page, "Nächste Aufgabe").click();
-    await button(page, "Aufgabe ziehen").click();
+    await button(page, "Passende Aufgabe finden").click();
+    await button(page, "Passende Aufgabe automatisch übernehmen").click();
     const info = page.getByRole("group", {
-      name: "Keine Aufgaben mehr vorgeplant",
+      name: "Keine Aufgaben mehr im Aufgabenpool",
     });
     await expect(info).toBeVisible();
     site.publish();
@@ -318,6 +321,44 @@ test("T18 newer informational toast does not remove a pending undo update guard"
     await expect.poll(() => bundleVersion(page)).toBe(second);
     await page.getByText("Training", { exact: true }).click();
     await expect(page.getByText("0 von 3 Einheiten")).toBeVisible();
+  } finally {
+    await context.close();
+    await site.close();
+  }
+});
+
+test("T18 waits for an in-progress guided practice before auto-updating", async ({
+  page,
+  context,
+}) => {
+  const site = await serve();
+  try {
+    await open(page, site.candidate);
+    await button(page, "Einstellungen").click();
+    await button(page, "Einführung wiederholen").click();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "pool",
+    );
+    await button(page, "Neue Aufgabe").click();
+    await page.getByLabel("Titel", { exact: true }).fill("Practice only");
+    site.publish();
+    await resume(page);
+    await waiting(page);
+    await page.waitForTimeout(3000);
+    await expect(version(page)).toHaveAttribute("content", first);
+    await expect(page.getByLabel("Titel", { exact: true })).toHaveValue(
+      "Practice only",
+    );
+    await button(page, "Übung beenden").click();
+    await expect(version(page)).toHaveAttribute("content", second, {
+      timeout: 15000,
+    });
+    await button(page, "Aufgabenpool").click();
+    await expect(page.getByText("Practice only", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     await context.close();
     await site.close();

@@ -278,9 +278,14 @@ export function TaskEditor({
                 <Alert severity="warning">{text.noChanceBeforeDue}</Alert>
               ) : (
                 end < deadline(t) && (
-                  <Typography>
-                    {text.lastChanceAt(dateLabel(end), timeLabel(end))}
-                  </Typography>
+                  <Stack gap={0.5}>
+                    <Typography>
+                      {text.lastChanceAt(dateLabel(end), timeLabel(end))}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {text.lastChanceHint}
+                    </Typography>
+                  </Stack>
                 )
               )}
             </>
@@ -318,6 +323,7 @@ export function GoalEditor({
   const [unitInput, setUnitInput] = useState<number | null>(null);
   const units = unitInput ?? (currentPeriod ? unitTarget(g) : g.defaultUnits);
   const minimum = currentPeriod ? g.completedUnits + 1 : 1;
+  const period = text.periods[currentPeriod ? g.frequency : frequency];
   const futureOnly =
     g.status !== "Offen" ||
     g.unitOverride !== null ||
@@ -334,14 +340,13 @@ export function GoalEditor({
           ? text.unitSummary(g.completedUnits, g.defaultUnits)
           : futureOnly
             ? text.unitsNextRepeat
-            : text.unitsPerRepeat
+            : text.unitsPerPeriod(period.unit)
       }
     />
   );
   const changing = !!goal && frequency !== g.frequency;
   const deferred = changing && goal.status !== "Offen";
   const standard = deferred ? nextTarget : g.standard;
-  const period = text.periods[currentPeriod ? g.frequency : frequency];
   const save = useFormSave(currentSave);
   const [invalid, setInvalid] = useState(false);
   async function submit() {
@@ -412,6 +417,11 @@ export function GoalEditor({
           >
             {text.useDefault}
           </Button>
+          {g.defaultUnits < minimum && (
+            <Typography variant="body2" color="text.secondary">
+              {text.defaultCountProtected}
+            </Typography>
+          )}
           <Notes
             value={g.periodNotes ?? g.notes}
             set={(periodNotes) => set({ ...g, periodNotes })}

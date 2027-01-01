@@ -47,6 +47,76 @@ function inverse(before: State, after: State): Change {
   };
 }
 
+// Installation progress belongs to the local workspace row, not planner State
+// or its portable backup. An existing row without the field predates the tour.
+export type OnboardingStatus = "pending" | "completed" | "skipped" | "legacy";
+type WorkspaceRow = Snapshot & { id: number; onboarding?: OnboardingStatus };
+
+function onboardingOf(row: WorkspaceRow | undefined): OnboardingStatus {
+  if (!row) return "pending";
+  return row.onboarding === "pending" ||
+    row.onboarding === "completed" ||
+    row.onboarding === "skipped"
+    ? row.onboarding
+    : "legacy";
+}
+
+function applyTransaction(
+  stored: WorkspaceRow | undefined,
+  now: number,
+  expected?: number,
+  change?: Change,
+  undoable = false,
+) {
+  const version = stored?.version ?? 0;
+  if (expected !== undefined && expected !== version) throw conflict();
+  const data = stored ? schema.parse(stored.data) : empty(now);
+  reconcile(data, now);
+  const before = undoable ? structuredClone(data) : null;
+  change?.(data, now);
+  reconcile(data, now);
+  const result = schema.parse(data);
+  const dirty = !same(stored?.data, result);
+  const snapshot = { version: dirty ? version + 1 : version, data: result };
+  return {
+    snapshot,
+    dirty,
+    hadWorkspace: stored !== undefined,
+    onboarding: onboardingOf(stored),
+    now,
+    undo: before ? inverse(before, result) : undefined,
+  };
+}
+
+// A practice session uses the exact transaction logic, but owns no database,
+// serialized backup, browser storage or real workspace reference.
+export function createPracticeStore(seed: State, clock: () => number) {
+  let stored: WorkspaceRow = {
+    id: 1,
+    version: 0,
+    data: schema.parse(seed),
+    onboarding: "legacy",
+  };
+  return {
+    async transact(expected?: number, change?: Change, undoable = false) {
+      const result = applyTransaction(
+        stored,
+        clock(),
+        expected,
+        change,
+        undoable,
+      );
+      if (result.dirty)
+        stored = {
+          ...stored,
+          ...result.snapshot,
+          data: structuredClone(result.snapshot.data),
+        };
+      return result;
+    },
+  };
+}
+
 export function createStore(
   clock: () => number = Date.now,
   dbName: string = environments.prod.dbName,
@@ -69,7 +139,7 @@ export function createStore(
             data: migrate(row.data),
           });
       });
-  const table: Table<Snapshot & { id: number }, number> = db.table("workspace");
+  const table: Table<WorkspaceRow, number> = db.table("workspace");
   async function transact(
     expected?: number,
     change?: Change,
@@ -77,27 +147,33 @@ export function createStore(
   ) {
     return db.transaction("rw", table, async () => {
       const stored = await table.get(1);
-      const now = clock();
-      const version = stored?.version ?? 0;
-      if (expected !== undefined && expected !== version) throw conflict();
-      const data = stored ? schema.parse(stored.data) : empty(now);
-      reconcile(data, now);
-      const before = undoable ? structuredClone(data) : null;
-      change?.(data, now);
-      reconcile(data, now);
-      const result = schema.parse(data);
-      const dirty = !same(stored?.data, result);
-      const snapshot = { version: dirty ? version + 1 : version, data: result };
-      if (dirty) await table.put({ id: 1, ...snapshot });
-      return {
-        snapshot,
-        hadWorkspace: stored !== undefined,
-        now,
-        undo: before ? inverse(before, result) : undefined,
-      };
+      const result = applyTransaction(
+        stored,
+        clock(),
+        expected,
+        change,
+        undoable,
+      );
+      if (result.dirty)
+        await table.put({
+          id: 1,
+          ...result.snapshot,
+          onboarding: result.onboarding,
+        });
+      return result;
     });
   }
-  return { transact, close: () => db.close() };
+  async function finishOnboarding(status: "completed" | "skipped") {
+    await db.transaction("rw", table, async () => {
+      const stored = await table.get(1);
+      if (!stored) throw conflict();
+      // Replay/skip cannot downgrade another window's completed tour.
+      if (onboardingOf(stored) === "completed") return;
+      await table.put({ ...stored, onboarding: status });
+    });
+  }
+
+  return { transact, finishOnboarding, close: () => db.close() };
 }
 const backup = (format: BackupFormat) =>
   z.strictObject({

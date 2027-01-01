@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Snapshot, type Change } from "../data/store";
-import { useEnvironment } from "./EnvironmentProvider";
+import {
+  type Snapshot,
+  type Change,
+  type createStore,
+  type OnboardingStatus,
+} from "../data/store";
 import { advance, effective } from "../domain/schedule";
 import { day, local } from "../domain/calendar";
 import { RuleError } from "../domain/changes";
@@ -24,10 +28,13 @@ export function useFormSave(save: Save) {
   const [submit] = useState(() => save);
   return submit;
 }
-export function useWorkspace() {
-  const { store } = useEnvironment();
+export function useWorkspace(
+  store: Pick<ReturnType<typeof createStore>, "transact">,
+  liveClock = true,
+) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [existingWorkspace, setExistingWorkspace] = useState<boolean>();
+  const [onboarding, setOnboarding] = useState<OnboardingStatus>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState<TextKey | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -46,6 +53,7 @@ export function useWorkspace() {
     try {
       const result = await store.transact();
       setExistingWorkspace((previous) => previous ?? result.hadWorkspace);
+      setOnboarding(result.onboarding);
       setSnapshot(result.snapshot);
       setNow(result.now);
     } catch {
@@ -60,6 +68,7 @@ export function useWorkspace() {
     const release = holdUpdate();
     try {
       const result = await store.transact(snapshot.version, change, undoable);
+      setOnboarding(result.onboarding);
       setSnapshot(result.snapshot);
       setNow(result.now);
       setError(null);
@@ -88,7 +97,7 @@ export function useWorkspace() {
   }, [refresh]);
   const data = snapshot?.data;
   useEffect(() => {
-    if (!data) return;
+    if (!data || !liveClock) return;
     let next = Math.min(local(day(now), 1), now + 60000);
     for (const t of data.tasks) {
       const end = effective(t, data);
@@ -97,10 +106,11 @@ export function useWorkspace() {
     }
     const timer = setTimeout(refresh, Math.max(50, next - Date.now()));
     return () => clearTimeout(timer);
-  }, [data, now, refresh]);
+  }, [data, now, refresh, liveClock]);
   return {
     data,
     existingWorkspace,
+    onboarding,
     now,
     save,
     error,
