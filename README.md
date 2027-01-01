@@ -1,5 +1,7 @@
 # Aufgaben und Vorsätze · Tasks and Goals
 
+[![Security CI on main](https://github.com/Izbhle/task-app/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Izbhle/task-app/actions/workflows/security.yml)
+
 ![App icon](public/icon-192.png)
 
 **Less planning, more doing.** A calm, lightweight planner for your iPhone that helps you find the right task for the moment and keep up with the habits that matter to you.

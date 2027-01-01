@@ -1,0 +1,63 @@
+name: CodeQL analysis
+on:
+  workflow_call:
+
+# The calling Security job bounds permissions: PR read-only, main SARIF write.
+# No inherited secrets, package installation, project build or execution.
+jobs:
+  analyze:
+    name: Analyze JavaScript and TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          tools: linked
+          trap-caching: false
+          dependency-caching: false
+      - name: Analyze and upload CodeQL results
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:javascript-typescript"
+          output: ${{ runner.temp }}/codeql-results
+          upload: always
+          upload-database: false
+          wait-for-processing: true
+      - name: Report finding count
+        env:
+          SARIF_DIRECTORY: ${{ runner.temp }}/codeql-results
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          paths = sorted(Path(os.environ["SARIF_DIRECTORY"]).glob("*.sarif"))
+          if not paths:
+              raise SystemExit("CodeQL did not produce SARIF results.")
+          count = 0
+          scans = 0
+          for path in paths:
+              sarif = json.loads(path.read_text(encoding="utf-8"))
+              for run in sarif["runs"]:
+                  if run["tool"]["driver"]["name"] != "CodeQL":
+                      raise SystemExit("Unexpected SARIF tool.")
+                  results = run.get("results", [])
+                  if not isinstance(results, list):
+                      raise SystemExit("Invalid SARIF results.")
+                  count += len(results)
+                  scans += 1
+          if not scans:
+              raise SystemExit("CodeQL did not report an analysis run.")
+          summary = f"CodeQL reported {count} result(s). Review GitHub code scanning alerts."
+          print(summary)
+          if count:
+              print("::warning::CodeQL reported findings; review the code scanning results.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              file.write(summary + "\n")
+          PY
