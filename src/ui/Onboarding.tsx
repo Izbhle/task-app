@@ -220,7 +220,8 @@ export function TourCoach({
             {text.tourExit}
           </Button>
           {navigating ? (
-            step >= 0 && (
+            step >= 0 &&
+            pendingStep !== step && (
               <Button onClick={cancelTransition}>
                 {text.tourCancelTransition(step + 1)}
               </Button>

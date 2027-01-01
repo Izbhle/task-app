@@ -41,6 +41,7 @@ const labels = {
     newTask: "Neue Aufgabe",
     title: "Titel",
     plan: "Zum Aufgabenpool hinzufügen",
+    direct: "In „Aktuell“ erstellen",
     newPlace: "+ Ort hinzufügen",
     name: "Name",
     save: "Speichern",
@@ -82,6 +83,7 @@ const labels = {
     newTask: "New task",
     title: "Title",
     plan: "Add to task pool",
+    direct: "Create in Now",
     newPlace: "+ Add place",
     name: "Name",
     save: "Save",
@@ -265,7 +267,27 @@ for (const language of ["de", "en"] as const) {
       page.getByText("Transient place", { exact: true }),
     ).toBeVisible();
     await button(page, t.back).click();
-    await (await cue("contexts", t.settings, "pool", t.pool)).press("Enter");
+    await cue("contexts", t.settings, "pool", t.pool);
+    // The Settings checkmark can reach the same route, but is not the
+    // highlighted task-pool tab. It must not advance the tour.
+    await button(page, t.backToBoard).click();
+    await expect(
+      page.getByRole("heading", { name: t.pool, level: 1 }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "contexts",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "pool",
+    );
+    await expect(button(page, t.pool)).toHaveAttribute("aria-current", "page");
+    await expect(button(page, t.pool)).toHaveAttribute(
+      "data-tour-target",
+      "Vorgeplant",
+    );
+    await button(page, t.pool).press("Enter");
     await chapter("pool", t.pool);
     await expect(
       page.getByText("Transient task", { exact: true }),
@@ -273,7 +295,35 @@ for (const language of ["de", "en"] as const) {
     await followNext("pool", t.pool, "contexts", t.settings);
     await chapter("contexts", t.settings);
 
-    await followNext("contexts", t.settings, "draw", t.now);
+    await next();
+    await cue("contexts", t.settings, "draw", t.now);
+    // Creating a task directly in Now navigates there from the pool, but
+    // does not activate the highlighted Now tab or advance the chapter.
+    await button(page, t.pool).click();
+    await button(page, t.newTask).click();
+    await page
+      .getByLabel(t.title, { exact: true })
+      .fill("Direct practice task");
+    await button(page, t.direct).click();
+    await expect(
+      page.getByRole("heading", { name: t.now, level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Direct practice task", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "contexts",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "draw",
+    );
+    await expect(button(page, t.now)).toHaveAttribute(
+      "data-tour-target",
+      "Aktuell",
+    );
+    await button(page, t.now).click();
     await chapter("draw", t.now);
     await button(page, t.match).click();
     await expect(page.getByRole("dialog")).toHaveAccessibleName(t.where);
@@ -313,7 +363,16 @@ for (const language of ["de", "en"] as const) {
       page.getByRole("heading", { name: t.archive, level: 1 }),
     ).toBeVisible();
     await expect(button(page, t.goals)).toHaveCSS("outline-width", "3px");
-    await button(page, t.goals).click();
+    // Cancel should not present the old Now explanation over Archive or
+    // silently teleport. It requests a guided return to the current step.
+    const returnToStep =
+      language === "de" ? "Zurück zu Schritt 4" : "Return to step 4";
+    await button(page, returnToStep).click();
+    await cue("finish", t.archive, "finish", t.now);
+    await expect(button(page, returnToStep)).toHaveCount(0);
+    await button(page, t.now).click();
+    await chapter("finish", t.now);
+    await followNext("finish", t.now, "goals", t.goals);
     await chapter("goals", t.goals);
     await button(page, t.newGoal).click();
     await page.getByLabel(t.title, { exact: true }).fill("Transient goal");

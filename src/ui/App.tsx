@@ -315,10 +315,12 @@ function Planner({
       scroller.current?.scrollTo(0, 0);
     }
   }
-  function openView(next: View) {
+  function openView(next: View, activated?: Board | "settings") {
     if (
       pendingStep !== undefined &&
       pendingChapter &&
+      activated ===
+        (pendingChapter.settings ? "settings" : pendingChapter.board) &&
       sameScreen(next, pendingChapter)
     ) {
       arrive(pendingStep);
@@ -329,7 +331,20 @@ function Planner({
     scroller.current?.scrollTo(0, 0);
   }
   function navigate(tab: Board) {
+    // Programmatic navigation from another planner action is not evidence
+    // that the person followed the highlighted tour control.
     openView({ board: tab, settings: false });
+  }
+  function cancelTransition() {
+    const current = tourChapters[step];
+    if (!current) return;
+    if (sameScreen({ board, settings }, current)) requestStep(undefined);
+    else {
+      // If the person explored another screen, guide them back to the
+      // current chapter with the same visible cue, never teleport.
+      requestStep(step);
+      scroller.current?.scrollTo(0, 0);
+    }
   }
   const cueSettings = Boolean(pendingChapter?.settings);
   if (!data)
@@ -439,7 +454,7 @@ function Planner({
               ? { ...tourDestinationStyle, borderRadius: "50%" }
               : {}),
           }}
-          onClick={() => openView({ board, settings: !settings })}
+          onClick={() => openView({ board, settings: !settings }, "settings")}
         >
           {settings ? <Check /> : <Gear size={23} />}
         </IconButton>
@@ -454,7 +469,7 @@ function Planner({
             <TourCoach
               step={step}
               pendingStep={pendingStep}
-              cancelTransition={() => requestStep(undefined)}
+              cancelTransition={cancelTransition}
               back={() => changeStep(step - 1)}
               next={() => changeStep(step + 1)}
               exit={() => void finishPractice?.("skipped")}
@@ -578,7 +593,9 @@ function Planner({
           showLabels
           value={settings ? false : board}
           sx={{ height: "auto", minHeight: 70 }}
-          onChange={(_, tab: Board) => navigate(tab)}
+          onChange={(_, tab: Board) =>
+            openView({ board: tab, settings: false }, tab)
+          }
         >
           {boards.map((label, i) => {
             const Icon = icons[i];

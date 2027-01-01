@@ -15,6 +15,8 @@ Returned issue #31 after the exact v0.8.0 TEST candidate, base `29003fdc6341e0df
 
 Local repository check passed (59 Vitest, 19 release/worker tests, strict lint/format and packaged build). The system Chromium binary remains absent; the established cloud local browser limitation does not waive mandatory exact-head Chromium/WebKit CI. No hardware observation or deployment is claimed here.
 
+Independent review of the first correction head identified two bypasses: an ordinary action reaching the target route could advance the chapter, and cancellation after exploring another screen could leave the current explanation over the wrong screen. The exact initial CI run 53120973499 passed 59 unit, 19 release checks and 86 browser scenarios (two deployment-only skips), but did not cover those combined paths. Corrected the transition to require activation of the actual highlighted control even when its route is already current; cancellation now guides a return from an explored screen. Added full-journey regressions for the Settings checkmark, direct task creation and cancellation after wrong-tab exploration. A new review and exact-head CI are mandatory.
+
 ## Next session
 
 The Tester verifies exact main, deploys a new regular candidate to TEST, rechecks applicable acceptance including the physical device transition interaction that failed before, and promotes only after all required cases pass.
