@@ -62,6 +62,26 @@ nav {
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--app-structural-divider);
 }
+/* Only iOS's installed Home Screen context exposes standalone === true.
+   Keep the same normal-flow navigation height and safe-area clearance. */
+nav.ios-standalone-nav {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+@media (min-width: 360px) {
+  nav.ios-standalone-nav {
+    padding-inline: max(10px, env(safe-area-inset-left))
+      max(10px, env(safe-area-inset-right));
+    border-top-color: transparent;
+    background-color: var(--app-canvas);
+  }
+  nav.ios-standalone-nav > .MuiBottomNavigation-root {
+    border-radius: 24px;
+    box-shadow: inset 0 0 0 1px var(--app-structural-divider);
+  }
+  nav.ios-standalone-nav .MuiBottomNavigationAction-root {
+    border-radius: 20px;
+  }
+}
 .empty {
   display: grid;
   place-items: center;

@@ -587,6 +587,11 @@ function Planner({
       )}
       <Box
         component="nav"
+        className={
+          "standalone" in navigator && navigator.standalone === true
+            ? "ios-standalone-nav"
+            : undefined
+        }
         bgcolor="background.paper"
         aria-label={text.boardsLabel}
       >

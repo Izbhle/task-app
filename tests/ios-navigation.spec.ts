@@ -1,0 +1,164 @@
+import { expect, test, type Page } from "@playwright/test";
+import { skipFirstTour } from "./first-tour";
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+async function checkLayout(page: Page) {
+  const nav = page.getByRole("navigation");
+  const tabs = nav.getByRole("button");
+  await expect(tabs).toHaveCount(4);
+  const geometry = await nav.evaluate((bar) => {
+    const bounds = bar.getBoundingClientRect();
+    const footer = document.querySelector("footer")?.getBoundingClientRect();
+    const controls = Array.from(bar.querySelectorAll("button")).map(
+      (button) => {
+        const rect = button.getBoundingClientRect();
+        return {
+          x: rect.x,
+          right: rect.right,
+          y: rect.y,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+          scrollWidth: button.scrollWidth,
+          clientWidth: button.clientWidth,
+        };
+      },
+    );
+    return {
+      top: bounds.top,
+      bottom: bounds.bottom,
+      left: bounds.left,
+      right: bounds.right,
+      height: bounds.height,
+      footerBottom: footer?.bottom,
+      controls,
+      viewport: innerHeight,
+      docWidth: document.body.scrollWidth,
+      viewportWidth: innerWidth,
+    };
+  });
+  expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewport + 1);
+  expect(geometry.footerBottom!).toBeLessThanOrEqual(geometry.top + 1);
+  expect(geometry.height).toBeGreaterThanOrEqual(70);
+  expect(geometry.docWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+  for (const control of geometry.controls) {
+    expect(control.width).toBeGreaterThanOrEqual(44);
+    expect(control.height).toBeGreaterThanOrEqual(44);
+    expect(control.x).toBeGreaterThanOrEqual(geometry.left);
+    expect(control.right).toBeLessThanOrEqual(geometry.right + 1);
+    expect(control.y).toBeGreaterThanOrEqual(geometry.top);
+    expect(control.bottom).toBeLessThanOrEqual(geometry.bottom + 1);
+    expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
+  }
+  return geometry.height;
+}
+
+for (const standalone of [undefined, false, true] as const) {
+  test(`navigation treatment is scoped to native standalone=${standalone}`, async ({
+    page,
+  }) => {
+    if (standalone !== undefined) {
+      await page.addInitScript(
+        (value) => Object.defineProperty(navigator, "standalone", { value }),
+        standalone,
+      );
+    }
+    await page.goto("./");
+    await skipFirstTour(page);
+    const nav = page.getByRole("navigation");
+    const bar = nav.locator(".MuiBottomNavigation-root");
+    const expectedRadius = standalone === true ? "24px" : "0px";
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(bar).toHaveCSS("border-top-left-radius", expectedRadius);
+      await expect(nav).toHaveCSS(
+        "padding-left",
+        standalone === true ? "10px" : "0px",
+      );
+      await expect(bar).toHaveCSS(
+        "background-color",
+        scheme === "light" ? "rgb(255, 255, 255)" : "rgb(38, 42, 39)",
+      );
+      await expect(nav).toHaveCSS(
+        "background-color",
+        standalone === true
+          ? scheme === "light"
+            ? "rgb(245, 245, 242)"
+            : "rgb(27, 30, 28)"
+          : scheme === "light"
+            ? "rgb(255, 255, 255)"
+            : "rgb(38, 42, 39)",
+      );
+      await expect(nav).toHaveCSS("position", "static");
+      expect(await checkLayout(page)).toBeCloseTo(71, 0);
+    }
+    await expect(button(page, "Aktuell")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await button(page, "Aufgabenpool").focus();
+    await expect(button(page, "Aufgabenpool")).toBeFocused();
+    await button(page, "Aufgabenpool").press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Aufgabenpool", level: 1 }),
+    ).toBeVisible();
+    await expect(button(page, "Aufgabenpool")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await button(page, "Neue Aufgabe").click();
+    await page.getByLabel("Titel", { exact: true }).fill("Synthetic nav task");
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    const toast = page.getByRole("group", {
+      name: "Aufgabe zum Aufgabenpool hinzugefügt",
+    });
+    await expect(toast).toBeVisible();
+    const toastBox = await toast.boundingBox();
+    const footerBox = await page.locator("footer").boundingBox();
+    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(
+      footerBox!.y + 1,
+    );
+    await expect(button(page, "Neue Aufgabe")).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = "120%"),
+    );
+    await expect(bar).toHaveCSS("border-top-left-radius", "0px");
+    await checkLayout(page);
+    await button(page, "Einstellungen").click();
+    await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
+    await button(page, "Back to board").click();
+    await expect(bar).toHaveCSS("border-top-left-radius", "0px");
+    await expect(button(page, "Task pool")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await checkLayout(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(bar).toHaveCSS("border-top-left-radius", expectedRadius);
+    await checkLayout(page);
+  });
+}
+
+test("installed iOS cue remains a real focusable destination", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { value: true }),
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  await button(page, "Einführung starten").click();
+  const target = button(page, "Aufgabenpool");
+  await expect(target).toHaveAttribute("data-tour-target", "Vorgeplant");
+  await expect(target).toHaveCSS("animation-name", "tour-destination-pulse");
+  await expect(target).toBeFocused();
+  await target.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Aufgabenpool", level: 1 }),
+  ).toBeVisible();
+  await expect(target).not.toHaveAttribute("data-tour-target", /./);
+  await checkLayout(page);
+});
