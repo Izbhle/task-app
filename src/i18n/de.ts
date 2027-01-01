@@ -219,6 +219,12 @@ export const de = {
   tourBack: "Zurück",
   tourNext: "Weiter",
   tourFinish: "Einführung abschließen",
+  tourTransitionTitle: (destination: string) => `Wechsel zu „${destination}“`,
+  tourTransitionTab:
+    "Wähle den markierten Tab unten, um diesen Schritt zu öffnen.",
+  tourTransitionSettings:
+    "Wähle das markierte Zahnrad oben rechts, um diesen Schritt zu öffnen.",
+  tourCancelTransition: (step: number) => `Zurück zu Schritt ${step}`,
   tourProgress: (step: number, total: number) => `Schritt ${step} von ${total}`,
   tourDialogHint:
     "Du kannst diese Funktion ausprobieren. Änderungen betreffen nur die Übung.",

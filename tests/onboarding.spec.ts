@@ -41,6 +41,7 @@ const labels = {
     newTask: "Neue Aufgabe",
     title: "Titel",
     plan: "Zum Aufgabenpool hinzufügen",
+    direct: "In „Aktuell“ erstellen",
     newPlace: "+ Ort hinzufügen",
     name: "Name",
     save: "Speichern",
@@ -82,6 +83,7 @@ const labels = {
     newTask: "New task",
     title: "Title",
     plan: "Add to task pool",
+    direct: "Create in Now",
     newPlace: "+ Add place",
     name: "Name",
     save: "Save",
@@ -149,7 +151,7 @@ for (const language of ["de", "en"] as const) {
     if (language === "de") {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.emulateMedia({ colorScheme: "dark" });
-    }
+    } else await page.emulateMedia({ colorScheme: "light" });
     await page.goto("./");
     const welcome = page.getByRole("dialog");
     await expect(welcome).toHaveAccessibleName(labels.de.welcome);
@@ -174,6 +176,8 @@ for (const language of ["de", "en"] as const) {
         page.getByRole("heading", { name: screen, level: 1 }),
       ).toBeVisible();
       await expect(page.locator("header")).toContainText(t.practice);
+      await expect(page.locator("[data-tour-transition]")).toHaveCount(0);
+      await expect(page.locator("[data-tour-target]")).toHaveCount(0);
       // Long labels and guidance must stay inside the mobile viewport.
       expect(
         await page.evaluate(
@@ -182,7 +186,58 @@ for (const language of ["de", "en"] as const) {
       ).toBe(true);
     };
     const next = () => button(page, t.next).click();
+    const cue = async (
+      step: string,
+      from: string,
+      destination: string,
+      label: string,
+    ) => {
+      // The requested chapter must NOT have changed yet. The cue stays on
+      // the actual control until a deliberate click or keyboard activation.
+      const coach = page.locator("[data-tour-step]");
+      await expect(coach).toHaveAttribute("data-tour-step", step);
+      await expect(coach).toHaveAttribute("data-tour-transition", destination);
+      await expect(
+        page.getByRole("heading", { name: from, level: 1 }),
+      ).toBeVisible();
+      const target = button(page, label);
+      await expect(page.locator("[data-tour-target]")).toHaveCount(1);
+      await expect(target).toHaveAttribute("data-tour-target", /./);
+      await expect(target).not.toHaveAttribute("aria-current", "page");
+      if (from !== t.settings)
+        await expect(button(page, from)).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+      await expect(target).toBeVisible();
+      await expect(target).toBeFocused();
+      await expect(target).toHaveAccessibleDescription(
+        new RegExp(language === "de" ? "markierte" : "highlighted"),
+      );
+      await expect(target).toHaveCSS("outline-width", "3px");
+      await expect(target).toHaveCSS("outline-style", "solid");
+      await expect(target).toHaveCSS(
+        "outline-color",
+        language === "de" ? "rgb(131, 227, 197)" : "rgb(6, 100, 80)",
+      );
+      await expect(target).toHaveCSS(
+        "background-color",
+        language === "de" ? "rgb(27, 64, 55)" : "rgb(224, 242, 233)",
+      );
+      await expect(coach.locator("#tour-step-heading")).toContainText(label);
+      return target;
+    };
+    const followNext = async (
+      step: string,
+      from: string,
+      destination: string,
+      label: string,
+    ) => {
+      await next();
+      await (await cue(step, from, destination, label)).click();
+    };
 
+    await (await cue("start", t.now, "pool", t.pool)).press("Enter");
     await chapter("pool", t.pool);
     const beforeBadges = await badgeCalls();
     const beforeLanguage = await languagePreference();
@@ -194,6 +249,16 @@ for (const language of ["de", "en"] as const) {
     ).toBeVisible();
 
     await next();
+    await cue("pool", t.pool, "contexts", t.settings);
+    // Cancel returns to the current explanation without moving or trapping
+    // the user; requesting the same transition again remains possible.
+    await button(
+      page,
+      language === "de" ? "Zurück zu Schritt 1" : "Return to step 1",
+    ).click();
+    await chapter("pool", t.pool);
+    await expect(page.locator("#tour-step-heading")).toBeFocused();
+    await followNext("pool", t.pool, "contexts", t.settings);
     await chapter("contexts", t.settings);
     await button(page, t.newPlace).click();
     await page.getByLabel(t.name, { exact: true }).fill("Transient place");
@@ -202,14 +267,63 @@ for (const language of ["de", "en"] as const) {
       page.getByText("Transient place", { exact: true }),
     ).toBeVisible();
     await button(page, t.back).click();
+    await cue("contexts", t.settings, "pool", t.pool);
+    // The Settings checkmark can reach the same route, but is not the
+    // highlighted task-pool tab. It must not advance the tour.
+    await button(page, t.backToBoard).click();
+    await expect(
+      page.getByRole("heading", { name: t.pool, level: 1 }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "contexts",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "pool",
+    );
+    await expect(button(page, t.pool)).toHaveAttribute("aria-current", "page");
+    await expect(button(page, t.pool)).toHaveAttribute(
+      "data-tour-target",
+      "Vorgeplant",
+    );
+    await button(page, t.pool).press("Enter");
     await chapter("pool", t.pool);
     await expect(
       page.getByText("Transient task", { exact: true }),
     ).toBeVisible();
-    await next();
+    await followNext("pool", t.pool, "contexts", t.settings);
     await chapter("contexts", t.settings);
 
     await next();
+    await cue("contexts", t.settings, "draw", t.now);
+    // Creating a task directly in Now navigates there from the pool, but
+    // does not activate the highlighted Now tab or advance the chapter.
+    await button(page, t.pool).click();
+    await button(page, t.newTask).click();
+    await page
+      .getByLabel(t.title, { exact: true })
+      .fill("Direct practice task");
+    await button(page, t.direct).click();
+    await expect(
+      page.getByRole("heading", { name: t.now, level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Direct practice task", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "contexts",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "draw",
+    );
+    await expect(button(page, t.now)).toHaveAttribute(
+      "data-tour-target",
+      "Aktuell",
+    );
+    await button(page, t.now).click();
     await chapter("draw", t.now);
     await button(page, t.match).click();
     await expect(page.getByRole("dialog")).toHaveAccessibleName(t.where);
@@ -233,6 +347,32 @@ for (const language of ["de", "en"] as const) {
     await button(page, t.complete).click();
 
     await next();
+    await cue("finish", t.now, "goals", t.goals);
+    // Other navigation remains usable. A different tab is not falsely
+    // counted as arrival at the announced chapter.
+    await button(page, t.archive).click();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "finish",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "goals",
+    );
+    await expect(
+      page.getByRole("heading", { name: t.archive, level: 1 }),
+    ).toBeVisible();
+    await expect(button(page, t.goals)).toHaveCSS("outline-width", "3px");
+    // Cancel should not present the old Now explanation over Archive or
+    // silently teleport. It requests a guided return to the current step.
+    const returnToStep =
+      language === "de" ? "Zurück zu Schritt 4" : "Return to step 4";
+    await button(page, returnToStep).click();
+    await cue("finish", t.archive, "finish", t.now);
+    await expect(button(page, returnToStep)).toHaveCount(0);
+    await button(page, t.now).click();
+    await chapter("finish", t.now);
+    await followNext("finish", t.now, "goals", t.goals);
     await chapter("goals", t.goals);
     await button(page, t.newGoal).click();
     await page.getByLabel(t.title, { exact: true }).fill("Transient goal");
@@ -240,7 +380,7 @@ for (const language of ["de", "en"] as const) {
     await page.getByLabel(t.count, { exact: true }).selectOption("3");
     await button(page, t.save).click();
 
-    await next();
+    await followNext("goals", t.goals, "currentGoal", t.now);
     await chapter("currentGoal", t.now);
     await page.getByText("Transient goal", { exact: true }).click();
     await button(page, t.currentTarget).click();
@@ -249,7 +389,7 @@ for (const language of ["de", "en"] as const) {
     await button(page, t.unit).click();
     await button(page, t.skipPeriod).click();
 
-    await next();
+    await followNext("currentGoal", t.now, "archive", t.archive);
     await chapter("archive", t.archive);
     await expect(page.getByText(t.archived, { exact: true })).toBeVisible();
     await expect(page.getByText(t.water, { exact: true })).toBeVisible();
@@ -258,7 +398,7 @@ for (const language of ["de", "en"] as const) {
       page.getByText(language === "de" ? "1 von 2 Einheiten" : "1 of 2 units"),
     ).toBeVisible();
 
-    await next();
+    await followNext("archive", t.archive, "settings", t.settings);
     await chapter("settings", t.settings);
     await expect(button(page, t.export)).toBeDisabled();
     await expect(page.locator('input[type="file"]')).toBeDisabled();
@@ -308,6 +448,7 @@ for (const language of ["de", "en"] as const) {
     ).toBeVisible();
     await context.setOffline(true);
     await button(page, t.replay).click();
+    await (await cue("start", t.settings, "pool", t.pool)).click();
     await chapter("pool", t.pool);
     await button(page, t.newTask).click();
     await page.getByLabel(t.title, { exact: true }).fill("Discard this draft");
@@ -338,10 +479,13 @@ test("interrupted or skipped first tour is independent of the other environment;
   await page.goto("./");
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Willkommen!");
   await button(page, "Einführung starten").click();
-  await expect(page.locator("[data-tour-step]")).toHaveAttribute(
-    "data-tour-step",
+  await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+    "data-tour-transition",
     "pool",
   );
+  await expect(
+    page.getByRole("heading", { name: "Aktuell", level: 1 }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Willkommen!");
   await button(page, "Einführung überspringen").click();
@@ -402,6 +546,10 @@ test("interrupted or skipped first tour is independent of the other environment;
   await expect(page.getByText("Existing task", { exact: true })).toBeVisible();
   await button(page, "Einstellungen").click();
   await button(page, "Einführung wiederholen").click();
+  await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+    "data-tour-transition",
+    "pool",
+  );
   await expect(page.getByText("Existing task", { exact: true })).toHaveCount(0);
   await button(page, "Übung beenden").click();
   await expect(

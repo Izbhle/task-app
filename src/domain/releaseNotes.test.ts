@@ -59,3 +59,12 @@ it("keeps the canonical user-facing catalog unique, nonempty and aligned in both
       expect(text.trim()).not.toBe("");
   }
 });
+
+it("retains the delivered onboarding and naming notes plus the guided transition improvement after the test-only candidate", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.1", "v0.7.5", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.1", "v0.8.0"]);
+  expect(notes[0].changes.de.join(" ")).toContain("markiert den nächsten Tab");
+  expect(notes[0].changes.en.join(" ")).toContain("highlights the next tab");
+  expect(notes[1].changes.de.join(" ")).toContain("Klarere Bezeichnungen");
+  expect(notes[1].changes.en.join(" ")).toContain("Clearer labels");
+});

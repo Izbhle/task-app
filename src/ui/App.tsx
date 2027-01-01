@@ -35,6 +35,8 @@ import {
   TourCoach,
   TourContext,
   TourWelcome,
+  tourDestinationDescription,
+  tourDestinationStyle,
 } from "./Onboarding";
 
 type Editor =
@@ -50,6 +52,9 @@ function focusCard(id: string) {
 }
 type View = { board: Board; settings: boolean };
 const home: View = { board: "Aktuell", settings: false };
+function sameScreen(a: View, b: View) {
+  return a.settings === b.settings && (a.settings || a.board === b.board);
+}
 type Practice = ReturnType<typeof practiceStore>;
 
 export function App() {
@@ -118,6 +123,7 @@ export function App() {
   return session ? (
     <PracticePlanner
       store={session}
+      view={returnView}
       safe={safe}
       offline={offline}
       finish={finishPractice}
@@ -146,11 +152,13 @@ export function App() {
 
 function PracticePlanner({
   store,
+  view,
   safe,
   offline,
   finish,
 }: {
   store: Practice;
+  view: View;
   safe: RefObject<boolean>;
   offline: boolean;
   finish: (status: "completed" | "skipped") => Promise<void>;
@@ -160,7 +168,7 @@ function PracticePlanner({
     <TourContext.Provider value={{ exit: () => void finish("skipped") }}>
       <Planner
         workspace={workspace}
-        view={tourChapters[0]}
+        view={view}
         safe={safe}
         offline={offline}
         finishPractice={finish}
@@ -207,7 +215,12 @@ function Planner({
     clear,
   } = workspace;
   const practice = Boolean(finishPractice);
-  const [step, setStep] = useState(0);
+  // Even the opening move to the task pool is demonstrated on the actual
+  // navigation control. A requested chapter is not active until arrival.
+  const [step, setStep] = useState(practice ? -1 : 0);
+  const [pendingStep, requestStep] = useState<number | undefined>(
+    practice ? 0 : undefined,
+  );
   const [board, select] = useState<Board>(view.board);
   const [settings, configure] = useState(view.settings);
   const [editor, edit] = useState<Editor>();
@@ -215,6 +228,27 @@ function Planner({
   const [showWarnings, warn] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const navigationButtons = useRef<
+    Partial<Record<Board, HTMLButtonElement | null>>
+  >({});
+  const pendingChapter =
+    pendingStep === undefined ? undefined : tourChapters[pendingStep];
+  const focusDestination = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!pendingChapter) {
+      focusDestination.current = undefined;
+      return;
+    }
+    if (!data || focusDestination.current === pendingStep) return;
+    const target = pendingChapter.settings
+      ? settingsButton.current
+      : navigationButtons.current[pendingChapter.board];
+    if (target) {
+      focusDestination.current = pendingStep;
+      target.focus({ preventScroll: true });
+    }
+  }, [data, pendingStep, pendingChapter]);
   const replayButton = useRef<HTMLButtonElement>(null);
   const focusRestored = useRef(false);
   useEffect(() => {
@@ -256,6 +290,16 @@ function Planner({
     whatsNew?.notes,
     safe,
   ]);
+  function arrive(next: number) {
+    const chapter = tourChapters[next];
+    if (!chapter) return;
+    edit(undefined);
+    setStep(next);
+    requestStep(undefined);
+    select(chapter.board);
+    configure(chapter.settings);
+    scroller.current?.scrollTo(0, 0);
+  }
   function changeStep(next: number) {
     if (next === tourChapters.length) {
       void finishPractice?.("completed");
@@ -263,17 +307,46 @@ function Planner({
     }
     const chapter = tourChapters[next];
     if (!chapter) return;
-    edit(undefined);
-    setStep(next);
-    select(chapter.board);
-    configure(chapter.settings);
+    if (sameScreen({ board, settings }, chapter)) arrive(next);
+    else {
+      // Announce and highlight, but keep the current screen and step until
+      // the person actually follows the indicated navigation control.
+      requestStep(next);
+      scroller.current?.scrollTo(0, 0);
+    }
+  }
+  function openView(next: View, activated?: Board | "settings") {
+    if (
+      pendingStep !== undefined &&
+      pendingChapter &&
+      activated ===
+        (pendingChapter.settings ? "settings" : pendingChapter.board) &&
+      sameScreen(next, pendingChapter)
+    ) {
+      arrive(pendingStep);
+      return;
+    }
+    select(next.board);
+    configure(next.settings);
     scroller.current?.scrollTo(0, 0);
   }
   function navigate(tab: Board) {
-    select(tab);
-    configure(false);
-    scroller.current?.scrollTo(0, 0);
+    // Programmatic navigation from another planner action is not evidence
+    // that the person followed the highlighted tour control.
+    openView({ board: tab, settings: false });
   }
+  function cancelTransition() {
+    const current = tourChapters[step];
+    if (!current) return;
+    if (sameScreen({ board, settings }, current)) requestStep(undefined);
+    else {
+      // If the person explored another screen, guide them back to the
+      // current chapter with the same visible cue, never teleport.
+      requestStep(step);
+      scroller.current?.scrollTo(0, 0);
+    }
+  }
+  const cueSettings = Boolean(pendingChapter?.settings);
   if (!data)
     return (
       <Box p={3}>
@@ -367,13 +440,21 @@ function Planner({
           </Typography>
         </Box>
         <IconButton
+          ref={settingsButton}
           aria-label={settings ? text.backToBoard : text.settings}
+          aria-describedby={
+            cueSettings ? tourDestinationDescription : undefined
+          }
+          data-tour-target={cueSettings ? "settings" : undefined}
           color="primary"
-          sx={{ bgcolor: "background.paper", flexShrink: 0 }}
-          onClick={() => {
-            configure(!settings);
-            scroller.current?.scrollTo(0, 0);
+          sx={{
+            bgcolor: "background.paper",
+            flexShrink: 0,
+            ...(cueSettings
+              ? { ...tourDestinationStyle, borderRadius: "50%" }
+              : {}),
           }}
+          onClick={() => openView({ board, settings: !settings }, "settings")}
         >
           {settings ? <Check /> : <Gear size={23} />}
         </IconButton>
@@ -387,6 +468,8 @@ function Planner({
           {practice && (
             <TourCoach
               step={step}
+              pendingStep={pendingStep}
+              cancelTransition={cancelTransition}
               back={() => changeStep(step - 1)}
               next={() => changeStep(step + 1)}
               exit={() => void finishPractice?.("skipped")}
@@ -510,20 +593,34 @@ function Planner({
           showLabels
           value={settings ? false : board}
           sx={{ height: "auto", minHeight: 70 }}
-          onChange={(_, tab: Board) => navigate(tab)}
+          onChange={(_, tab: Board) =>
+            openView({ board: tab, settings: false }, tab)
+          }
         >
           {boards.map((label, i) => {
             const Icon = icons[i];
+            const cueTab =
+              pendingChapter &&
+              !pendingChapter.settings &&
+              pendingChapter.board === label;
             return (
               <BottomNavigationAction
                 key={label}
+                ref={(el) => {
+                  navigationButtons.current[label] = el;
+                }}
                 value={label}
+                aria-describedby={
+                  cueTab ? tourDestinationDescription : undefined
+                }
+                data-tour-target={cueTab ? label : undefined}
                 aria-current={!settings && board === label ? "page" : undefined}
                 icon={<Icon size={22} strokeWidth={1.85} />}
                 label={text.board[label]}
                 sx={{
                   minWidth: 0,
                   px: 0.5,
+                  ...(cueTab ? tourDestinationStyle : {}),
                   "& .MuiBottomNavigationAction-label": {
                     whiteSpace: "normal",
                     overflowWrap: "anywhere",
