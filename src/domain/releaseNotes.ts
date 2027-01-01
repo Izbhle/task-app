@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.3",
+    changes: {
+      de: [
+        "Ein neues App-Symbol verbindet Aufgaben und wiederkehrende Vorsätze; das Browser-Symbol passt sich dem hellen und dunklen Design an.",
+      ],
+      en: [
+        "A new app icon brings tasks and recurring goals together, with a browser icon that adapts to light and dark appearance.",
+      ],
+    },
+  },
+  {
     version: "v0.8.2",
     changes: {
       de: [

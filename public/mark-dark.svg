@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">Task-app (B, dark)</title>
+  <desc id="description">A check with a folding outward repeat arrow.</desc>
+  <!-- Original geometry from the owner's sketch; Lucide Check and Repeat2 are stylistic references. -->
+  <defs>
+    <!-- Source follows the finishing arm's inner line x-y=162.079690.
+         The shade fades along the starting arm, away from that finishing edge. -->
+    <linearGradient id="cast-shadow" gradientUnits="userSpaceOnUse" x1="266.039845" y1="103.960155" x2="234.220040" y2="135.779960">
+      <stop offset="0" stop-color="#364d43" stop-opacity=".36"/>
+      <stop offset=".45" stop-color="#364d43" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#364d43" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="starting-side"><path d="M0 0H162.079690L512 349.920310V512H0Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#10201d"/>
+  <g transform="translate(-1 1)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 2.5px centerline fillet plus 15.5px stroke radius = the check's 18px corner radius. -->
+    <path d="M91 279 275.232233 94.767767 A2.5 2.5 0 0 1 278.767767 94.767767 L410.767767 226.767767" fill="none" stroke="#92a29a" stroke-width="31"/>
+    <path d="M91 279 275.232233 94.767767 A2.5 2.5 0 0 1 278.767767 94.767767 L410.767767 226.767767" fill="none" stroke="url(#cast-shadow)" stroke-width="31" clip-path="url(#starting-side)"/>
+    <path d="M356.767767 226.767767H410.767767V172.767767" fill="none" stroke="#92a29a" stroke-width="31"/>
+    <!-- The visible arrow point is collinear with the check's outer edge. -->
+    <path d="M157 359 216 418 352 282" fill="none" stroke="#83e3c5" stroke-width="36"/>
+  </g>
+</svg>
