@@ -144,6 +144,16 @@ export const en = {
   permanentUndo: "Allow undo without a time limit",
   badge: "Show critical tasks on the app icon",
   badgesUnsupported: "App icon badges are unavailable here.",
+  badgeDisabled: "App icon badges are turned off.",
+  badgePermissionNeeded:
+    "Allow notifications so iOS can display the app icon badge. The app does not send notifications.",
+  badgePermissionAction: "Allow badge permission",
+  badgeGranted:
+    "Badge permission granted. Badges must also be enabled in iOS notification settings.",
+  badgeDenied:
+    "Notifications are not allowed. Enable notifications and badges for this app in iOS Settings under Notifications.",
+  badgeFailed:
+    "The badge could not be updated or permission could not be requested. Check notification settings.",
   remindersAndControls: "Reminders and controls",
   noPlacesSelected: "No places selected",
   addInSettings: "Add in Settings",

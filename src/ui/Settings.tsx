@@ -35,6 +35,7 @@ import { parseBackup, serialize, type Change } from "../data/store";
 import { Modal, Remove } from "./controls";
 import { useFormSave, type Save } from "./useWorkspace";
 import { holdUpdate } from "./updateSafety";
+import type { AppBadge } from "./useAppBadge";
 
 type Props = {
   data: State;
@@ -43,6 +44,7 @@ type Props = {
   reset: () => void;
   showWhatsNew?: () => void;
   practice?: boolean;
+  badge?: AppBadge;
   replayTour?: () => void;
   replayFocusRef?: RefObject<HTMLButtonElement | null>;
 };
@@ -473,6 +475,9 @@ export function Settings(props: Props) {
     { profile: true, items: data.profiles },
   ];
   const options = ["backupHint", "permanentUndo", "badge"] as const;
+  const badge =
+    !props.practice && environment.name === "prod" ? props.badge : undefined;
+  const badgeSupported = badge && badge.status !== "unsupported";
   return (
     <Stack gap={2.5}>
       <Paper
@@ -589,10 +594,7 @@ export function Settings(props: Props) {
                 <Switch
                   checked={data[key]}
                   disabled={
-                    key === "badge" &&
-                    (props.practice ||
-                      environment.name === "test" ||
-                      !navigator.setAppBadge)
+                    key === "badge" && (!badgeSupported || badge.pending)
                   }
                   onChange={(_, checked) =>
                     void save((s) => {
@@ -603,10 +605,27 @@ export function Settings(props: Props) {
               }
             />
           ))}
-          {!navigator.setAppBadge && (
-            <Typography variant="body2" color="text.secondary">
-              {text.badgesUnsupported}
-            </Typography>
+          <Typography role="status" variant="body2" color="text.secondary">
+            {!badgeSupported
+              ? text.badgesUnsupported
+              : !data.badge
+                ? text.badgeDisabled
+                : badge.failed
+                  ? text.badgeFailed
+                  : badge.status === "granted"
+                    ? text.badgeGranted
+                    : badge.status === "denied"
+                      ? text.badgeDenied
+                      : text.badgePermissionNeeded}
+          </Typography>
+          {badgeSupported && data.badge && badge.status === "default" && (
+            <Button
+              disabled={badge.pending}
+              onClick={() => void badge.request()}
+              sx={{ alignSelf: "start" }}
+            >
+              {text.badgePermissionAction}
+            </Button>
           )}
         </Stack>
       </Group>
