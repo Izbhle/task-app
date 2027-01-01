@@ -122,6 +122,16 @@ for (const language of ["de", "en"] as const) {
     // rather than browser support, is the reason badge controls are disabled.
     await context.addInitScript(() => {
       const badgeCalls: string[] = [];
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: {
+          permission: "granted",
+          requestPermission: async () => {
+            badgeCalls.push("request");
+            return "granted";
+          },
+        },
+      });
       Object.defineProperty(globalThis, "__tourBadgeCalls", {
         value: badgeCalls,
       });

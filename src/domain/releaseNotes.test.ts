@@ -123,4 +123,6 @@ it("describes the copper goal accent in both languages for the combined next ver
   expect(notes[0].changes.en.join(" ")).toContain(
     "selected tab now has fully rounded ends",
   );
+  expect(notes[0].changes.en.join(" ")).toContain("required iOS permission");
+  expect(notes[0].changes.de.join(" ")).toContain("nötigen iOS-Berechtigung");
 });

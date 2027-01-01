@@ -25,6 +25,7 @@ import { Boards, boards, icons, type Board } from "./Boards";
 import { GoalEditor, TaskEditor } from "./Editors";
 import { Modal, Picker } from "./controls";
 import { Settings } from "./Settings";
+import { useAppBadge, type AppBadge } from "./useAppBadge";
 import { useWorkspace } from "./useWorkspace";
 import { Notifications } from "./Notifications";
 import { useWhatsNew, WhatsNewDialog } from "./WhatsNew";
@@ -86,12 +87,12 @@ export function App() {
   const count = data?.badge
     ? data.tasks.filter((t) => critical(t, data, now)).length
     : 0;
-  useEffect(() => {
-    if (environment.name === "test" || !navigator.setAppBadge) return;
-    void (
-      count ? navigator.setAppBadge(count) : navigator.clearAppBadge()
-    ).catch(() => {});
-  }, [count, environment.name]);
+  const badge = useAppBadge(
+    environment.name === "prod",
+    Boolean(session),
+    data?.badge,
+    count,
+  );
 
   function startPractice(view: View) {
     if (settling.current) return;
@@ -138,6 +139,7 @@ export function App() {
         welcome={welcome}
         restoreFocus={focusAfterTour}
         whatsNew={whatsNew}
+        badge={badge}
         startPractice={startPractice}
       />
       {welcome && (
@@ -187,6 +189,7 @@ function Planner({
   whatsNew,
   startPractice,
   finishPractice,
+  badge,
 }: {
   workspace: ReturnType<typeof useWorkspace>;
   view: View;
@@ -195,6 +198,7 @@ function Planner({
   welcome?: boolean;
   restoreFocus?: boolean;
   whatsNew?: ReturnType<typeof useWhatsNew>;
+  badge?: AppBadge;
   startPractice?: (view: View) => void;
   finishPractice?: (status: "completed" | "skipped") => Promise<void>;
 }) {
@@ -481,6 +485,7 @@ function Planner({
               <Settings
                 {...props}
                 practice={practice}
+                badge={badge}
                 replayFocusRef={replayButton}
                 replayTour={
                   startPractice

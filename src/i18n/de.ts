@@ -142,7 +142,17 @@ export const de = {
   backupHint: "Nach 30 Tagen an Sicherung erinnern",
   permanentUndo: "Rückgängig ohne Zeitlimit",
   badge: "Kritische Aufgaben am App-Symbol anzeigen",
-  badgesUnsupported: "App-Symbole werden hier nicht unterstützt.",
+  badgesUnsupported: "Hinweiszahlen am App-Symbol sind hier nicht verfügbar.",
+  badgeDisabled: "Hinweiszahlen am App-Symbol sind ausgeschaltet.",
+  badgePermissionNeeded:
+    "Erlaube Mitteilungen, damit iOS die Hinweiszahl am App-Symbol anzeigen kann. Die App sendet keine Mitteilungen.",
+  badgePermissionAction: "Berechtigung für Hinweiszahlen erlauben",
+  badgeGranted:
+    "Berechtigung für Hinweiszahlen erteilt. Kennzeichen müssen in den iOS-Mitteilungseinstellungen aktiviert sein.",
+  badgeDenied:
+    "Mitteilungen sind nicht erlaubt. Aktiviere sie und Kennzeichen für diese App in den iOS-Einstellungen unter Mitteilungen.",
+  badgeFailed:
+    "Die Hinweiszahl konnte nicht aktualisiert oder die Berechtigung nicht abgefragt werden. Prüfe die Mitteilungseinstellungen.",
   remindersAndControls: "Hinweise und Bedienung",
   noPlacesSelected: "Keine Orte ausgewählt",
   addInSettings: "In Einstellungen hinzufügen",
