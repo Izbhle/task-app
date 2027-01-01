@@ -102,7 +102,7 @@ type TileProps = {
   title: string;
   icon: ReactNode;
   subtitle: ReactNode;
-  purple?: boolean;
+  goalTone?: boolean;
   urgent?: boolean;
   children: ReactNode;
 };
@@ -111,13 +111,13 @@ export function Tile({
   title,
   icon,
   subtitle,
-  purple,
+  goalTone,
   urgent,
   children,
 }: TileProps) {
   const color = urgent
     ? "error.main"
-    : purple
+    : goalTone
       ? "secondary.main"
       : "text.secondary";
   return (
@@ -126,7 +126,7 @@ export function Tile({
       sx={{
         "&.MuiAccordion-root": {
           borderRadius: "18px",
-          bgcolor: purple ? "var(--app-goal-surface)" : "background.paper",
+          bgcolor: goalTone ? "var(--app-goal-surface)" : "background.paper",
         },
       }}
       slotProps={{
@@ -143,7 +143,11 @@ export function Tile({
           component="span"
           display="flex"
           color={
-            purple ? "secondary.main" : urgent ? "error.main" : "text.secondary"
+            goalTone
+              ? "secondary.main"
+              : urgent
+                ? "error.main"
+                : "text.secondary"
           }
         >
           {icon}

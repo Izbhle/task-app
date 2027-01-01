@@ -13,14 +13,17 @@ const expected = {
     text: "rgb(37, 43, 41)",
     muted: "rgb(96, 105, 99)",
     primary: "rgb(6, 100, 80)",
-    secondary: "rgb(103, 87, 107)",
-    goal: "rgb(241, 239, 242)",
+    secondary: "rgb(152, 87, 47)",
+    secondaryHover: "rgb(127, 72, 39)",
+    goal: "rgb(245, 238, 232)",
     action: "rgb(232, 239, 234)",
     line: "rgb(222, 223, 218)",
     illustrationBack: "rgb(232, 231, 225)",
     illustrationFront: "rgb(225, 231, 226)",
     urgent: "rgb(172, 50, 26)",
     field: "rgb(127, 136, 130)",
+    testAccent: "rgb(150, 86, 0)",
+    onAccent: "rgb(255, 255, 255)",
   },
   dark: {
     canvas: "rgb(27, 30, 28)",
@@ -28,14 +31,17 @@ const expected = {
     text: "rgb(240, 242, 239)",
     muted: "rgb(178, 185, 179)",
     primary: "rgb(164, 200, 185)",
-    secondary: "rgb(197, 183, 203)",
-    goal: "rgb(45, 41, 48)",
+    secondary: "rgb(220, 162, 123)",
+    secondaryHover: "rgb(195, 142, 107)",
+    goal: "rgb(53, 46, 40)",
     action: "rgb(48, 61, 53)",
     line: "rgb(65, 70, 65)",
     illustrationBack: "rgb(48, 51, 47)",
     illustrationFront: "rgb(58, 64, 57)",
     urgent: "rgb(255, 180, 169)",
     field: "rgb(129, 138, 130)",
+    testAccent: "rgb(255, 189, 97)",
+    onAccent: "rgb(27, 30, 28)",
   },
 };
 
@@ -153,16 +159,63 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
     const colors = expected[scheme];
     await expect(goal).toHaveCSS("background-color", colors.goal);
     await expect(progress).toHaveCSS("color", colors.secondary);
+    await expect(goal.locator("svg.lucide-repeat-2")).toHaveCSS(
+      "color",
+      colors.secondary,
+    );
+    await expect(ordinary).toHaveCSS("background-color", colors.paper);
+    await expect(ordinary.locator("svg.lucide-square")).toHaveCSS(
+      "color",
+      colors.muted,
+    );
     await expect(page.locator("nav")).toHaveCSS(
       "border-top-color",
       colors.line,
     );
   }
-  // A goal editor is a form even though its board tile is violet. Verify
+  // A goal editor is a form even though its board tile uses a warm goal tint. Verify
   // switching modes while the same editor remains open preserves ordinary
   // input semantics instead of leaking the goal tint into the counter.
   await page.getByText("Training", { exact: true }).click();
-  await button(page, "Wochenziel ändern").click();
+  const goalAction = button(page, "Einheit abgeschlossen");
+  const editAction = button(page, "Wochenziel ändern");
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const colors = expected[scheme];
+    await page.mouse.move(0, 0);
+    await expect(goalAction).toHaveCSS("background-color", colors.secondary);
+    await expect(goalAction).toHaveCSS("color", colors.onAccent);
+    await expect(editAction).toHaveCSS("color", colors.secondary);
+    await goalAction.hover();
+    const hovered = await goalAction.evaluate((el) => {
+      const css = getComputedStyle(el);
+      const lum = (value: string) => {
+        const rgb = value
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map((part) => Number(part) / 255)
+          .map((part) =>
+            part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
+          );
+        return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+      };
+      const values = [lum(css.color), lum(css.backgroundColor)].sort(
+        (a, b) => b - a,
+      );
+      return {
+        contrast: (values[0] + 0.05) / (values[1] + 0.05),
+        background: css.backgroundColor,
+      };
+    });
+    expect(hovered.contrast).toBeGreaterThanOrEqual(4.5);
+    expect(hovered.background).toBe(colors.secondaryHover);
+    await page.mouse.move(0, 0);
+    await editAction.focus();
+    await page.keyboard.press("Tab");
+    await expect(goalAction).toBeFocused();
+    await expect(goalAction).toHaveCSS("outline-style", "solid");
+  }
+  await editAction.click();
   const picker = page.getByRole("combobox", {
     name: "Ziel für diesen Zeitraum (Anzahl)",
   });
@@ -177,6 +230,10 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
     const colors = expected[scheme];
     await expect(adjacent).toHaveCSS("color", colors.text);
     await expect(picker).toHaveCSS("color", colors.text);
+    const save = button(page, "Speichern");
+    await page.mouse.move(0, 0);
+    await expect(save).toHaveCSS("background-color", colors.secondary);
+    await expect(save).toHaveCSS("color", colors.onAccent);
     await adjacent.focus();
     await expect(adjacent.locator("..").locator("fieldset")).toHaveCSS(
       "border-top-color",
@@ -217,4 +274,30 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
     );
   }
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 320);
+});
+
+test("explicit TEST identity stays distinct from the copper goal role", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./test/");
+  await skipFirstTour(page);
+  await button(page, "Vorsätze").click();
+  await button(page, "Neuer Vorsatz").click();
+  await page.getByLabel("Titel", { exact: true }).fill("Synthetic goal");
+  await button(page, "Speichern").click();
+  const goal = page.locator(".tile").filter({ hasText: "Synthetic goal" });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const colors = expected[scheme];
+    const marker = page.locator("header").getByText("TEST", { exact: true });
+    await expect(marker).toBeVisible();
+    await expect(marker).toHaveCSS("color", colors.testAccent);
+    await expect(goal.locator("svg.lucide-repeat-2")).toHaveCSS(
+      "color",
+      colors.secondary,
+    );
+    await expect(goal).toHaveCSS("background-color", colors.goal);
+    expect(colors.testAccent).not.toBe(colors.secondary);
+  }
 });

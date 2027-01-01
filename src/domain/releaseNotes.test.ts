@@ -111,3 +111,10 @@ it("describes the delivered installed iOS pill-shaped tab bar since the approved
   expect(notes[0].changes.en[0]).toContain("pill-shaped");
   expect(notes[0].changes.de[0]).toContain("iOS-Home-Bildschirm");
 });
+
+it("describes the copper goal accent in both languages for the combined next version", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.9", "v0.8.8", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.9"]);
+  expect(notes[0].changes.en.join(" ")).toContain("copper-orange");
+  expect(notes[0].changes.de.join(" ")).toContain("Kupferorange");
+});
