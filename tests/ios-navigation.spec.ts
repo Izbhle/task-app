@@ -119,7 +119,9 @@ for (const standalone of [undefined, false, true] as const) {
           const selected = button(page, name);
           await selected.click();
           await expect(selected).toHaveAttribute("aria-current", "page");
-          await expect(nav.locator(".Mui-selected")).toHaveCount(1);
+          await expect(
+            nav.locator(".MuiBottomNavigationAction-root.Mui-selected"),
+          ).toHaveCount(1);
           const radius = standalone === true ? "9999px" : "0px";
           for (const corner of [
             "border-top-left-radius",

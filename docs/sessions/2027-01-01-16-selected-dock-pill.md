@@ -12,3 +12,5 @@ Issue #58, exact base `bfbe2c80dc65d8fb2bca703058032366f16cfed6`, T19. The outer
 ## Next session
 
 Independent exact review and both CI, then Closer cumulative hold with #56; Lead dispatches #60 and #63 sequentially. Actual representative visual acceptance on one selected cumulative TEST. No isolated release, no reinstall or new native hardware gate solely for the radius.
+
+Exact initial ordinary CI 53210029953 failed all six new comparator cases because `.Mui-selected` matches both the action root and its label. Count the selected action root specifically; actual `aria-current`, selected and unselected corner checks and the layout acceptance are unchanged. Require fresh exact ordinary/Security CI and review.
