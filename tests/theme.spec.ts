@@ -94,8 +94,21 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
   await button(page, "Neue Aufgabe").click();
   await page.getByLabel("Titel", { exact: true }).fill("Urgent task");
   await button(page, "Weitere Optionen").click();
-  await page.getByLabel("Frist", { exact: true }).fill("2027-01-30");
-  await page.getByLabel("Wichtig · Vorrang ab 48 Stunden vorher").check();
+  const deadline = page.getByLabel("Frist", { exact: true });
+  await deadline.fill("2027-01-30");
+  // Commit native date editing before interacting with the next control.
+  // The actual visible switch label is the pointer target, not its oversized
+  // transparent MUI input; WebKit's check() can fail at this transition.
+  await deadline.blur();
+  await expect(deadline).toHaveValue("2027-01-30");
+  const important = page.getByRole("switch", {
+    name: "Wichtig · Vorrang ab 48 Stunden vorher",
+  });
+  await expect(important).not.toBeChecked();
+  await page
+    .getByText("Wichtig · Vorrang ab 48 Stunden vorher", { exact: true })
+    .click();
+  await expect(important).toBeChecked();
   await button(page, "Zum Aufgabenpool hinzufügen").click();
   const ordinary = page.locator(".tile").filter({ hasText: "Ordinary task" });
   const urgent = page.locator(".tile").filter({ hasText: "Urgent task" });

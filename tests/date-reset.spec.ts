@@ -152,3 +152,47 @@ test.describe("iPhone task fields", () => {
     }
   });
 });
+
+// The real label and keyboard switch remain usable in the compact scrolled
+// editor immediately after a native date edit, and the result persists.
+for (const scheme of ["light", "dark"] as const) {
+  test(`compact ${scheme} deadline exposes an operable important switch`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await button(page, "Aufgabenpool").click();
+    await button(page, "Neue Aufgabe").click();
+    await page
+      .getByLabel("Titel", { exact: true })
+      .fill("Urgent compact fixture");
+    await button(page, "Weitere Optionen").click();
+    const deadline = page.getByLabel("Frist", { exact: true });
+    const label = "Wichtig · Vorrang ab 48 Stunden vorher";
+    const important = page.getByRole("switch", { name: label });
+    await deadline.fill("2027-01-30");
+    // Click the visible label as a user would; this also ends date editing.
+    await expect(important).not.toBeChecked();
+    await page.getByText(label, { exact: true }).click();
+    await expect(important).toBeChecked();
+    await expect(deadline).toHaveValue("2027-01-30");
+    await important.focus();
+    await important.press("Space");
+    await expect(important).not.toBeChecked();
+    await important.press("Space");
+    await expect(important).toBeChecked();
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    const task = page
+      .locator(".tile")
+      .filter({ hasText: "Urgent compact fixture" });
+    await expect(task.getByText(/Letzter Tag/)).toBeVisible();
+    await expect(task.locator("svg.lucide-triangle-alert")).toBeVisible();
+    await page.reload();
+    await button(page, "Aufgabenpool").click();
+    await expect(task.getByText(/Letzter Tag/)).toBeVisible();
+    await task.getByText("Urgent compact fixture", { exact: true }).click();
+    await button(page, "Bearbeiten").click();
+    await expect(important).toBeChecked();
+    await expect(deadline).toHaveValue("2027-01-30");
+  });
+}
