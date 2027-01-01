@@ -90,3 +90,9 @@ it("shows the approved icon note only for the new version", () => {
   expect(notes[0].changes.en[0]).toContain("new app icon");
   expect(notes[0].changes.de[0]).toContain("neues App-Symbol");
 });
+
+it("lists only the new palette note since the logo release", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.4", "v0.8.3", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.4"]);
+  expect(notes[0].changes.en[0]).toContain("quieter light and dark palette");
+});

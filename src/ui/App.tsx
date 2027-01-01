@@ -446,9 +446,10 @@ function Planner({
             cueSettings ? tourDestinationDescription : undefined
           }
           data-tour-target={cueSettings ? "settings" : undefined}
-          color="primary"
+          color={settings ? "primary" : "default"}
           sx={{
             bgcolor: "background.paper",
+            color: settings ? "primary.main" : "text.secondary",
             flexShrink: 0,
             ...(cueSettings
               ? { ...tourDestinationStyle, borderRadius: "50%" }

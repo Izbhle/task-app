@@ -5,27 +5,39 @@ import { createTheme, type PaletteMode } from "@mui/material";
 export const appColors = {
   light: {
     primary: "#066450",
-    secondary: "#7140b0",
-    canvas: "#f3f6f3",
+    secondary: "#67576b",
+    canvas: "#f5f5f2",
     paper: "#ffffff",
-    text: "#14372e",
-    muted: "#507066",
+    text: "#252b29",
+    muted: "#606963",
     urgent: "#ac321a",
-    goalSurface: "#f0eafb",
-    actionSurface: "#e0f2e9",
-    structuralDivider: "#dae5df",
+    testAccent: "#965600",
+    onAccent: "#ffffff",
+    goalSurface: "#f1eff2",
+    actionSurface: "#e8efea",
+    illustrationBack: "#e8e7e1",
+    illustrationFront: "#e1e7e2",
+    structuralDivider: "#dedfda",
+    componentDivider: "#c5ccc6",
+    fieldBorder: "#7f8882",
   },
   dark: {
-    primary: "#83e3c5",
-    secondary: "#cdb1ff",
-    canvas: "#10201d",
-    paper: "#1a302b",
-    text: "#effaf5",
-    muted: "#bed5cc",
+    primary: "#a4c8b9",
+    secondary: "#c5b7cb",
+    canvas: "#1b1e1c",
+    paper: "#262a27",
+    text: "#f0f2ef",
+    muted: "#b2b9b3",
     urgent: "#ffb4a9",
-    goalSurface: "#352b48",
-    actionSurface: "#1b4037",
-    structuralDivider: "#355047",
+    testAccent: "#ffbd61",
+    onAccent: "#1b1e1c",
+    goalSurface: "#2d2930",
+    actionSurface: "#303d35",
+    illustrationBack: "#30332f",
+    illustrationFront: "#3a4039",
+    structuralDivider: "#414641",
+    componentDivider: "#59625b",
+    fieldBorder: "#818a82",
   },
 } as const;
 
@@ -34,11 +46,14 @@ export function createAppTheme(mode: PaletteMode) {
   return createTheme({
     palette: {
       mode,
-      primary: { main: colors.primary },
-      secondary: { main: colors.secondary },
+      primary: { main: colors.primary, contrastText: colors.onAccent },
+      secondary: { main: colors.secondary, contrastText: colors.onAccent },
       background: { default: colors.canvas, paper: colors.paper },
       text: { primary: colors.text, secondary: colors.muted },
       error: { main: colors.urgent },
+      warning: { main: colors.testAccent },
+      divider: colors.componentDivider,
+      action: { active: colors.muted },
     },
     shape: { borderRadius: 14 },
     typography: {
@@ -65,6 +80,8 @@ export function createAppTheme(mode: PaletteMode) {
             "--app-action-surface": colors.actionSurface,
             "--app-structural-divider": colors.structuralDivider,
             "--app-canvas": colors.canvas,
+            "--app-illustration-back": colors.illustrationBack,
+            "--app-illustration-front": colors.illustrationFront,
           },
         },
       },
@@ -109,6 +126,20 @@ export function createAppTheme(mode: PaletteMode) {
         },
       },
       MuiTextField: { defaultProps: { fullWidth: true } },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            "&:not(.Mui-focused):not(.Mui-error):not(.Mui-disabled) .MuiOutlinedInput-notchedOutline":
+              {
+                borderColor: colors.fieldBorder,
+              },
+            "&:not(.Mui-focused):not(.Mui-error):not(.Mui-disabled):hover .MuiOutlinedInput-notchedOutline":
+              {
+                borderColor: colors.text,
+              },
+          },
+        },
+      },
       MuiBottomNavigationAction: {
         styleOverrides: {
           root: {
