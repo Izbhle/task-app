@@ -16,11 +16,32 @@ async function install(
     ({ initial, outcome, supported }) => {
       let permission = initial;
       const calls: string[] = [];
+      let defer = false;
+      let settle: ((succeed: boolean) => void) | undefined;
+      async function write(label: string) {
+        calls.push(label);
+        if (!defer) return;
+        defer = false;
+        await new Promise<void>((resolve, reject) => {
+          settle = (succeed) => {
+            settle = undefined;
+            if (succeed) resolve();
+            else reject(new Error("synthetic badge failure"));
+          };
+        });
+      }
       Object.defineProperty(globalThis, "__badgeFixture", {
         value: {
           calls,
           setPermission: (value: NotificationPermission) => {
             permission = value;
+          },
+          deferNext: () => {
+            defer = true;
+          },
+          settle: (success: boolean) => {
+            if (!settle) throw new Error("no pending badge operation");
+            settle(success);
           },
         },
       });
@@ -41,7 +62,7 @@ async function install(
         configurable: true,
         value: supported
           ? async (count: number) => {
-              calls.push("set:" + count);
+              await write("set:" + count);
             }
           : undefined,
       });
@@ -49,7 +70,7 @@ async function install(
         configurable: true,
         value: supported
           ? async () => {
-              calls.push("clear");
+              await write("clear");
             }
           : undefined,
       });
@@ -61,6 +82,8 @@ async function install(
 type Fixture = {
   calls: string[];
   setPermission: (value: NotificationPermission) => void;
+  deferNext: () => void;
+  settle: (success: boolean) => void;
 };
 const calls = (page: Page) =>
   page.evaluate(() =>
@@ -212,4 +235,76 @@ test("granted permission needs no prompt and unsupported/TEST never expose a per
   ).toBeDisabled();
   await expect(button(candidate, action)).toHaveCount(0);
   expect(await calls(candidate)).toEqual([]);
+});
+
+test("badge writes serialize and a failed current write retries only on foreground", async ({
+  page,
+}) => {
+  await install(page, "granted", "granted");
+  await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
+  await page.goto("./");
+  await skipFirstTour(page);
+  await task(page, "Critical deferred fixture", true);
+  await settings(page);
+  await expect.poll(() => calls(page)).toEqual(["clear"]);
+  const deferNext = () =>
+    page.evaluate(() =>
+      (
+        globalThis as typeof globalThis & { __badgeFixture: Fixture }
+      ).__badgeFixture.deferNext(),
+    );
+  const settle = (success: boolean) =>
+    page.evaluate(
+      (value) =>
+        (
+          globalThis as typeof globalThis & { __badgeFixture: Fixture }
+        ).__badgeFixture.settle(value),
+      success,
+    );
+  await deferNext();
+  await toggle(page);
+  await expect.poll(() => calls(page)).toEqual(["clear", "set:1"]);
+  await settle(false);
+  await expect(
+    page.getByText(/Die Hinweiszahl konnte nicht aktualisiert/),
+  ).toBeVisible();
+  expect(await calls(page)).toEqual(["clear", "set:1"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => calls(page)).toEqual(["clear", "set:1", "set:1"]);
+  await expect(
+    page.getByText(/Berechtigung für Hinweiszahlen erteilt/),
+  ).toBeVisible();
+  // A disable while the older set is pending must clear only after it
+  // settles, even if it rejects. The older failure cannot mask new state.
+  await toggle(page);
+  await expect
+    .poll(() => calls(page))
+    .toEqual(["clear", "set:1", "set:1", "clear"]);
+  await deferNext();
+  await toggle(page);
+  await expect
+    .poll(() => calls(page))
+    .toEqual(["clear", "set:1", "set:1", "clear", "set:1"]);
+  await toggle(page);
+  await expect(
+    page.getByRole("switch", { name: badgeLabel }),
+  ).not.toBeChecked();
+  expect(await calls(page)).toEqual([
+    "clear",
+    "set:1",
+    "set:1",
+    "clear",
+    "set:1",
+  ]);
+  await settle(false);
+  await expect
+    .poll(() => calls(page))
+    .toEqual(["clear", "set:1", "set:1", "clear", "set:1", "clear"]);
+  await expect(
+    page.getByText("Hinweiszahlen am App-Symbol sind ausgeschaltet."),
+  ).toBeVisible();
+  await toggle(page);
+  await expect(
+    page.getByText(/Berechtigung für Hinweiszahlen erteilt/),
+  ).toBeVisible();
 });

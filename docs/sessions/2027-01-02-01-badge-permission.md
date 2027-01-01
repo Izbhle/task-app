@@ -12,3 +12,5 @@ Issue #60, exact `d790ba0e8c408ac48dd57250782f085c4adf7679`. Existing icon badge
 ## Next session
 
 Independent exact review and both CI, Closer cumulative hold with #56/#58; Lead dispatches #63 after main acceptance. TEST intentionally suppresses OS calls; actual installed PROD badge outcome must not be inferred from TEST. No reinstall, data clearing or isolated release.
+
+Independent review identified transient badge write recovery and possible out-of-order settlement. Serializing exact desired writes prevents an older set from overwriting a newer clear; bounded retry of a failed same-value write only on subsequent foreground, successful current writes clear prior errors, and permission status takes precedence. Synthetic deferred rejection, foreground recovery and disable while old write is pending exercise the actual component. Fresh exact review and both CI required.

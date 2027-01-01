@@ -24,14 +24,26 @@ export function useAppBadge(
     production ? permission() : "unsupported",
   );
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [permissionFailed, setPermissionFailed] = useState(false);
+  const [failedWrite, setFailedWrite] = useState<number>();
+  const [writeRevision, nextWrite] = useState(0);
   const requesting = useRef(false);
-  const last = useRef<number | undefined>(undefined);
+  const last = useRef<{ count: number; failed: boolean } | undefined>(
+    undefined,
+  );
+  const writing = useRef(false);
 
   useEffect(() => {
     if (!active) return;
     function refresh() {
-      setStatus(permission());
+      if (document.visibilityState === "hidden") return;
+      const current = permission();
+      setStatus(current);
+      if (current !== "default") setPermissionFailed(false);
+      if (last.current?.failed) {
+        last.current = undefined;
+        nextWrite((revision) => revision + 1);
+      }
     }
     refresh();
     window.addEventListener("focus", refresh);
@@ -46,18 +58,33 @@ export function useAppBadge(
     if (!active || enabled === undefined) return;
     if (status !== "granted" || permission() !== "granted") {
       last.current = undefined;
+      setFailedWrite(undefined);
       return;
     }
     const desired = enabled ? count : 0;
-    if (last.current === desired) return;
-    last.current = desired;
-    void (
-      desired ? navigator.setAppBadge(desired) : navigator.clearAppBadge()
-    ).catch(() => {
-      last.current = undefined;
-      setFailed(true);
-    });
-  }, [active, enabled, count, status]);
+    // Serialize writes, including the clear on disable. A changed desired
+    // value is evaluated again after the running operation settles. A failed
+    // same-value write is attempted again only on a later foreground event.
+    if (writing.current || last.current?.count === desired) return;
+    const attempt = { count: desired, failed: false };
+    last.current = attempt;
+    writing.current = true;
+    async function update() {
+      try {
+        await (desired
+          ? navigator.setAppBadge(desired)
+          : navigator.clearAppBadge());
+        if (last.current === attempt) setFailedWrite(undefined);
+      } catch {
+        attempt.failed = true;
+        if (last.current === attempt) setFailedWrite(desired);
+      } finally {
+        writing.current = false;
+        nextWrite((revision) => revision + 1);
+      }
+    }
+    void update();
+  }, [active, enabled, count, status, writeRevision]);
 
   async function request() {
     // Must run in the actual user gesture, before any asynchronous save or
@@ -68,13 +95,13 @@ export function useAppBadge(
     if (current !== "default") return;
     requesting.current = true;
     setPending(true);
-    setFailed(false);
+    setPermissionFailed(false);
     const release = holdUpdate();
     try {
       setStatus(await Notification.requestPermission());
     } catch {
       setStatus(permission());
-      setFailed(true);
+      setPermissionFailed(true);
     } finally {
       requesting.current = false;
       setPending(false);
@@ -82,6 +109,9 @@ export function useAppBadge(
     }
   }
 
+  const failed =
+    (enabled === true && status === "default" && permissionFailed) ||
+    (status === "granted" && failedWrite === (enabled ? count : 0));
   return { status, pending, failed, request };
 }
 

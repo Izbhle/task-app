@@ -608,10 +608,10 @@ export function Settings(props: Props) {
           <Typography role="status" variant="body2" color="text.secondary">
             {!badgeSupported
               ? text.badgesUnsupported
-              : !data.badge
-                ? text.badgeDisabled
-                : badge.failed
-                  ? text.badgeFailed
+              : badge.failed
+                ? text.badgeFailed
+                : !data.badge
+                  ? text.badgeDisabled
                   : badge.status === "granted"
                     ? text.badgeGranted
                     : badge.status === "denied"
