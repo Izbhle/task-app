@@ -36,6 +36,8 @@ type Props = {
   save: Save;
   reset: () => void;
   showWhatsNew?: () => void;
+  practice?: boolean;
+  replayTour?: () => void;
 };
 const order = [1, 2, 3, 4, 5, 6, 0] as const;
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -286,7 +288,7 @@ function EditContext({
   );
 }
 
-function Backup({ data, save, reset }: Props) {
+function Backup({ data, save, reset, practice }: Props) {
   const { environment } = useEnvironment();
   const { text, dateLabel } = useLocale();
   const [incoming, set] = useState<{ data: State; restore: Save }>();
@@ -310,6 +312,7 @@ function Backup({ data, save, reset }: Props) {
     };
   }, []);
   async function download() {
+    if (practice) return;
     const release = holdUpdate();
     setError(false);
     let content = "",
@@ -349,6 +352,11 @@ function Backup({ data, save, reset }: Props) {
     <Group title={text.backup}>
       <Stack p={2} gap={1.5}>
         <Typography variant="body2">{text.backupHelp}</Typography>
+        {practice && (
+          <Typography variant="body2" color="text.secondary">
+            {text.tourBackupHint}
+          </Typography>
+        )}
         <Typography color="text.secondary" variant="body2">
           {text.lastExport(
             data.lastExport
@@ -357,24 +365,32 @@ function Backup({ data, save, reset }: Props) {
           )}
         </Typography>
         <Button
+          disabled={practice}
           startIcon={<Download size={18} />}
           variant="outlined"
           onClick={download}
         >
           {text.exportData}
         </Button>
-        <Button component="label" startIcon={<Upload size={18} />}>
+        <Button
+          disabled={practice}
+          component="label"
+          startIcon={<Upload size={18} />}
+        >
           {text.importData}
           <input
             hidden
+            disabled={practice}
             type="file"
             ref={fileInput}
             accept=".json,application/json"
             onClick={() => {
+              if (practice) return;
               releasePicker();
               filePicker.current = holdUpdate();
             }}
             onChange={async (e) => {
+              if (practice) return;
               const file = e.target.files?.[0];
               e.target.value = "";
               const release = holdUpdate();
@@ -459,10 +475,12 @@ export function Settings(props: Props) {
       >
         <TextField
           label={text.language}
+          disabled={props.practice}
           select
           value={language}
           onChange={(event) => {
-            if (isLanguage(event.target.value)) setLanguage(event.target.value);
+            if (!props.practice && isLanguage(event.target.value))
+              setLanguage(event.target.value);
           }}
           slotProps={{ select: { native: true } }}
         >
@@ -472,9 +490,19 @@ export function Settings(props: Props) {
             </option>
           ))}
         </TextField>
+        {props.practice && (
+          <Typography variant="body2" color="text.secondary">
+            {text.tourLanguageHint}
+          </Typography>
+        )}
         <Typography color="text.secondary" variant="body2" mt={1.5}>
           {text.appVersion(environment.version || text.developmentBuild)}
         </Typography>
+        {props.replayTour && (
+          <Button onClick={props.replayTour} sx={{ justifyContent: "start" }}>
+            {text.tourReplay}
+          </Button>
+        )}
         {props.showWhatsNew && (
           <Button onClick={props.showWhatsNew} sx={{ justifyContent: "start" }}>
             {text.whatsNew}
@@ -489,6 +517,11 @@ export function Settings(props: Props) {
           key={String(profile)}
           title={profile ? text.profiles : text.places}
         >
+          {profile && (
+            <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+              {text.timeWindowsHelp}
+            </Typography>
+          )}
           {items.map((item) => (
             <ButtonBase
               key={item.id}
@@ -546,7 +579,9 @@ export function Settings(props: Props) {
                   checked={data[key]}
                   disabled={
                     key === "badge" &&
-                    (environment.name === "test" || !navigator.setAppBadge)
+                    (props.practice ||
+                      environment.name === "test" ||
+                      !navigator.setAppBadge)
                   }
                   onChange={(_, checked) =>
                     void save((s) => {

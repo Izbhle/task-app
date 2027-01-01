@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 
 function button(page: Page, name: string) {
@@ -27,6 +28,7 @@ async function create(
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
+  await skipFirstTour(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -51,7 +53,7 @@ test("daily, weekly and monthly goals advance independently while offline", asyn
   await page.clock.fastForward(12 * 3600 * 1000);
   await expect(page.getByText("Täglich · Atmen")).toBeVisible();
   await expect(page.getByText("Zeichnen", { exact: true })).toHaveCount(0);
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await page.getByText("Yoga", { exact: true }).click();
   await expect(page.getByText("Dehnen", { exact: true })).toBeVisible();
   await expect(page.getByText("Ausgesetzt · Januar 2027")).toBeVisible();
@@ -59,7 +61,7 @@ test("daily, weekly and monthly goals advance independently while offline", asyn
   await page.reload();
   await expect(page.getByRole("main").getByRole("heading")).toHaveCount(3);
   await expect(page.getByText("Monatlich · Porträt")).toBeVisible();
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await expect(page.getByRole("main").getByRole("heading")).toHaveCount(4);
 });
 test("an open weekly goal can be switched to daily immediately", async ({
@@ -75,7 +77,7 @@ test("an open weekly goal can be switched to daily immediately", async ({
   await expect(page.getByText("Täglich · Offen")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Täglich · Dehnen")).toBeVisible();
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await expect(page.getByText("Noch keine Einträge")).toBeVisible();
 });
 test("a completed goal changes frequency at its old reset and preserves the snapshot", async ({
@@ -100,7 +102,7 @@ test("a completed goal changes frequency at its old reset and preserves the snap
   await expect(page.getByText("Yoga", { exact: true })).toHaveCount(0);
   await page.clock.fastForward(12 * 3600 * 1000);
   await expect(page.getByText("Monatlich · Kurs")).toBeVisible();
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await page.getByText("Yoga", { exact: true }).click();
   await expect(page.getByText("Atmen", { exact: true })).toBeVisible();
 });
@@ -213,7 +215,7 @@ for (const scheme of ["light", "dark"] as const) {
     await button(page, "Neuer Vorsatz").click();
     await page.getByLabel("Titel", { exact: true }).fill("Training");
     const { picker: standard, buttonColor } = await checkPalette(
-      "Einheiten als Standard",
+      "Standardziel (Anzahl)",
       "Titel",
     );
     await expect(fewer).toBeDisabled();
@@ -232,7 +234,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByText("Training", { exact: true }).click();
     await button(page, "Wochenziel ändern").click();
     const { picker: current, buttonColor: currentButtonColor } =
-      await checkPalette("Einheiten für diesen Zeitraum", "Wochenziel");
+      await checkPalette("Ziel für diesen Zeitraum (Anzahl)", "Wochenziel");
     await expect(current).toHaveValue("3");
     await expect(fewer).toHaveCSS("color", currentButtonColor);
     await fewer.click();
@@ -251,7 +253,7 @@ test("weekly units have a temporary target, undo, offline progress and a final a
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Training");
-  const picker = page.getByRole("combobox", { name: "Einheiten als Standard" });
+  const picker = page.getByRole("combobox", { name: "Standardziel (Anzahl)" });
   await expect(button(page, "Eine Einheit weniger")).toBeDisabled();
   await picker.selectOption("50");
   await expect(button(page, "Eine Einheit mehr")).toBeDisabled();
@@ -276,7 +278,7 @@ test("weekly units have a temporary target, undo, offline progress and a final a
   await page.getByText("Training", { exact: true }).click();
   await button(page, "Für diese Woche erledigt").click();
   await expect(page.getByText("Training", { exact: true })).toHaveCount(0);
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await page.getByText("Training", { exact: true }).click();
   await expect(
     page.getByText("2 von 2 Einheiten", { exact: true }),
@@ -298,7 +300,7 @@ test("T16 consecutive units undo newest first, including the final unit", async 
   await button(page, "Vorsätze").click();
   await button(page, "Neuer Vorsatz").click();
   await page.getByLabel("Titel", { exact: true }).fill("Laufen");
-  await page.getByLabel("Einheiten als Standard").selectOption("3");
+  await page.getByLabel("Standardziel (Anzahl)").selectOption("3");
   await button(page, "Speichern").click();
   await button(page, "Aktuell").click();
   await page.getByText("Laufen", { exact: true }).click();
@@ -315,6 +317,6 @@ test("T16 consecutive units undo newest first, including the final unit", async 
     await expect(page.getByText(n + " von 3 Einheiten")).toBeVisible();
   }
   await expect(button(page, "Rückgängig")).toHaveCount(0);
-  await button(page, "Abgeschlossen").click();
+  await button(page, "Archiv").click();
   await expect(page.getByText("Laufen", { exact: true })).toHaveCount(0);
 });

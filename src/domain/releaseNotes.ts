@@ -9,6 +9,19 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.0",
+    changes: {
+      de: [
+        "Eine interaktive Einführung führt dich mit Übungsdaten durch Aufgabenpool, Aktuell, Vorsätze, Archiv und Einstellungen. Du kannst sie jederzeit wiederholen, ohne eigene Daten zu verändern.",
+        "Klarere Bezeichnungen machen sichtbar, wann eine Aufgabe ausgewählt, verschoben oder direkt erstellt wird und wie die Zielanzahl deiner Vorsätze funktioniert.",
+      ],
+      en: [
+        "An interactive tour guides you through Task pool, Now, Goals, Archive and Settings with practice data. Replay it any time without changing your own data.",
+        "Clearer labels explain when a task is selected, moved or created directly, and how recurring goal target counts work.",
+      ],
+    },
+  },
+  {
     version: "v0.7.4",
     changes: {
       de: [

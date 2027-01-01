@@ -1,0 +1,361 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const row = async (page: Page, database = "izbhle-task-app") =>
+  page.evaluate(
+    (name) =>
+      new Promise<{
+        data: unknown;
+        version: number;
+        onboarding?: string;
+      }>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("workspace");
+          const get = tx.objectStore("workspace").get(1);
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => resolve(get.result);
+          tx.oncomplete = () => db.close();
+        };
+      }),
+    database,
+  );
+
+const labels = {
+  de: {
+    welcome: "Willkommen!",
+    start: "Einführung starten",
+    practice: "Übung",
+    next: "Weiter",
+    back: "Zurück",
+    finish: "Einführung abschließen",
+    exit: "Übung beenden",
+    pool: "Aufgabenpool",
+    now: "Aktuell",
+    goals: "Vorsätze",
+    archive: "Archiv",
+    settings: "Einstellungen",
+    newTask: "Neue Aufgabe",
+    title: "Titel",
+    plan: "Zum Aufgabenpool hinzufügen",
+    newPlace: "+ Ort hinzufügen",
+    name: "Name",
+    save: "Speichern",
+    match: "Passende Aufgabe finden",
+    where: "Wo bist du?",
+    places: "Orte",
+    home: "Zuhause",
+    autoAdd: "Passende Aufgabe automatisch übernehmen",
+    picked: "Buch zurückgeben",
+    water: "Pflanze gießen",
+    complete: "Abschließen",
+    undo: "Rückgängig",
+    newGoal: "Neuer Vorsatz",
+    daily: "Täglich",
+    count: "Standardziel (Anzahl)",
+    currentTarget: "Tagesziel ändern",
+    currentCount: "Ziel für diesen Zeitraum (Anzahl)",
+    unit: "Einheit abgeschlossen",
+    skipPeriod: "Für heute aussetzen",
+    archived: "Tasche packen",
+    export: "Daten exportieren",
+    import: "Daten importieren",
+    replay: "Einführung wiederholen",
+    backToBoard: "Zurück zum Board",
+  },
+  en: {
+    welcome: "Welcome!",
+    start: "Start the tour",
+    practice: "Practice",
+    next: "Next",
+    back: "Back",
+    finish: "Finish the tour",
+    exit: "Exit practice",
+    pool: "Task pool",
+    now: "Now",
+    goals: "Goals",
+    archive: "Archive",
+    settings: "Settings",
+    newTask: "New task",
+    title: "Title",
+    plan: "Add to task pool",
+    newPlace: "+ Add place",
+    name: "Name",
+    save: "Save",
+    match: "Find a matching task",
+    where: "Where are you?",
+    places: "Places",
+    home: "Home",
+    autoAdd: "Auto-add matching task",
+    picked: "Return a book",
+    water: "Water a plant",
+    complete: "Complete",
+    undo: "Undo",
+    newGoal: "New goal",
+    daily: "Daily",
+    count: "Default target (count)",
+    currentTarget: "Edit daily target",
+    currentCount: "Target for this period (count)",
+    unit: "Complete unit",
+    skipPeriod: "Skip today",
+    archived: "Pack a bag",
+    export: "Export data",
+    import: "Import data",
+    replay: "Replay the tour",
+    backToBoard: "Back to board",
+  },
+} as const;
+
+for (const language of ["de", "en"] as const) {
+  test(`maintained interactive ${language} journey uses actual screens and discards every practice change`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(60000);
+    const t = labels[language];
+    if (language === "de") {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
+    await page.goto("./");
+    const welcome = page.getByRole("dialog");
+    await expect(welcome).toHaveAccessibleName(labels.de.welcome);
+    if (language === "de")
+      await page.evaluate(
+        () => (document.documentElement.style.fontSize = "120%"),
+      );
+    else
+      await welcome
+        .getByRole("combobox", { name: "Sprache" })
+        .selectOption("en");
+    await expect(welcome).toHaveAccessibleName(t.welcome);
+    const before = await row(page);
+    expect(before.onboarding).toBe("pending");
+    await button(page, t.start).click();
+    const chapter = async (id: string, screen: string) => {
+      await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+        "data-tour-step",
+        id,
+      );
+      await expect(
+        page.getByRole("heading", { name: screen, level: 1 }),
+      ).toBeVisible();
+      await expect(page.locator("header")).toContainText(t.practice);
+      // Long labels and guidance must stay inside the mobile viewport.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    };
+    const next = () => button(page, t.next).click();
+
+    await chapter("pool", t.pool);
+    await button(page, t.newTask).click();
+    await page.getByLabel(t.title, { exact: true }).fill("Transient task");
+    await button(page, t.plan).click();
+    await expect(
+      page.getByText("Transient task", { exact: true }),
+    ).toBeVisible();
+
+    await next();
+    await chapter("contexts", t.settings);
+    await button(page, t.newPlace).click();
+    await page.getByLabel(t.name, { exact: true }).fill("Transient place");
+    await button(page, t.save).click();
+    await expect(
+      page.getByText("Transient place", { exact: true }),
+    ).toBeVisible();
+    await button(page, t.back).click();
+    await chapter("pool", t.pool);
+    await expect(
+      page.getByText("Transient task", { exact: true }),
+    ).toBeVisible();
+    await next();
+    await chapter("contexts", t.settings);
+
+    await next();
+    await chapter("draw", t.now);
+    await button(page, t.match).click();
+    await expect(page.getByRole("dialog")).toHaveAccessibleName(t.where);
+    await page.getByRole("combobox", { name: t.places }).click();
+    await page.getByRole("option", { name: t.home }).click();
+    await page.keyboard.press("Escape");
+    await button(page, t.autoAdd).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(t.picked, { exact: true })).toBeVisible();
+    await expect(page.getByText("Transient task", { exact: true })).toHaveCount(
+      0,
+    );
+
+    await next();
+    await chapter("finish", t.now);
+    await page.getByText(t.water, { exact: true }).click();
+    await button(page, t.complete).click();
+    await button(page, t.undo).click();
+    await expect(page.getByText(t.water, { exact: true })).toBeVisible();
+    await page.getByText(t.water, { exact: true }).click();
+    await button(page, t.complete).click();
+
+    await next();
+    await chapter("goals", t.goals);
+    await button(page, t.newGoal).click();
+    await page.getByLabel(t.title, { exact: true }).fill("Transient goal");
+    await button(page, t.daily).click();
+    await page.getByLabel(t.count, { exact: true }).selectOption("3");
+    await button(page, t.save).click();
+
+    await next();
+    await chapter("currentGoal", t.now);
+    await page.getByText("Transient goal", { exact: true }).click();
+    await button(page, t.currentTarget).click();
+    await page.getByLabel(t.currentCount, { exact: true }).selectOption("2");
+    await button(page, t.save).click();
+    await button(page, t.unit).click();
+    await button(page, t.skipPeriod).click();
+
+    await next();
+    await chapter("archive", t.archive);
+    await expect(page.getByText(t.archived, { exact: true })).toBeVisible();
+    await expect(page.getByText(t.water, { exact: true })).toBeVisible();
+    await page.getByText("Transient goal", { exact: true }).click();
+    await expect(
+      page.getByText(language === "de" ? "1 von 2 Einheiten" : "1 of 2 units"),
+    ).toBeVisible();
+
+    await next();
+    await chapter("settings", t.settings);
+    await expect(button(page, t.export)).toBeDisabled();
+    await expect(page.locator('input[type="file"]')).toBeDisabled();
+    // Work in practice never touches data in the actual persisted workspace.
+    expect(await row(page)).toEqual(before);
+    await button(page, t.finish).click();
+    await expect(page.locator("[data-tour-step]")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: t.now, level: 1 }),
+    ).toBeVisible();
+    const after = await row(page);
+    expect(after).toEqual({ ...before, onboarding: "completed" });
+    await expect(page.getByText(t.picked, { exact: true })).toHaveCount(0);
+    await button(page, t.pool).click();
+    await expect(page.getByText("Transient task", { exact: true })).toHaveCount(
+      0,
+    );
+    await button(page, t.settings).click();
+    await expect(
+      page.getByText("Transient place", { exact: true }),
+    ).toHaveCount(0);
+    await expect(button(page, t.export)).toBeEnabled();
+
+    // Replay works offline and a discard from an open practice editor returns
+    // to the real Settings/previous board, without downgrading completion.
+    await expect(
+      page.getByText(
+        language === "de" ? "Offline verfügbar" : "Available offline",
+      ),
+    ).toBeVisible();
+    await context.setOffline(true);
+    await button(page, t.replay).click();
+    await chapter("pool", t.pool);
+    await button(page, t.newTask).click();
+    await page.getByLabel(t.title, { exact: true }).fill("Discard this draft");
+    await button(page, t.exit).click();
+    await expect(
+      page.getByRole("heading", { name: t.settings, level: 1 }),
+    ).toBeVisible();
+    await button(page, t.backToBoard).click();
+    await expect(
+      page.getByRole("heading", { name: t.pool, level: 1 }),
+    ).toBeVisible();
+    expect(await row(page)).toEqual(after);
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: t.now, level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+test("interrupted or skipped first tour is independent of the other environment; legacy workspaces stay quiet", async ({
+  page,
+  context,
+}) => {
+  await page.goto("./");
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Willkommen!");
+  await button(page, "Einführung starten").click();
+  await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+    "data-tour-step",
+    "pool",
+  );
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Willkommen!");
+  await button(page, "Einführung überspringen").click();
+  await expect(
+    page.getByRole("heading", { name: "Aktuell", level: 1 }),
+  ).toBeVisible();
+  expect((await row(page)).onboarding).toBe("skipped");
+
+  const candidate = await context.newPage();
+  await candidate.goto("./test/");
+  await expect(candidate.getByRole("dialog")).toHaveAccessibleName(
+    "Willkommen!",
+  );
+  expect((await row(candidate, "izbhle-task-app-test")).onboarding).toBe(
+    "pending",
+  );
+  await button(candidate, "Einführung überspringen").click();
+  expect((await row(candidate, "izbhle-task-app-test")).onboarding).toBe(
+    "skipped",
+  );
+  await candidate.close();
+
+  // Model an installation from before onboarding. Keep an actual saved task.
+  await button(page, "Aufgabenpool").click();
+  await button(page, "Neue Aufgabe").click();
+  await page.getByLabel("Titel", { exact: true }).fill("Existing task");
+  await button(page, "Zum Aufgabenpool hinzufügen").click();
+  await expect(page.getByText("Existing task", { exact: true })).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("izbhle-task-app");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const transaction = db.transaction("workspace", "readwrite");
+          const table = transaction.objectStore("workspace");
+          const get = table.get(1);
+          get.onsuccess = () => {
+            delete get.result.onboarding;
+            table.put(get.result);
+          };
+          transaction.onerror = () => reject(transaction.error);
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  const existing = await row(page);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Aktuell", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Aufgabenpool").click();
+  await expect(page.getByText("Existing task", { exact: true })).toBeVisible();
+  await button(page, "Einstellungen").click();
+  await button(page, "Einführung wiederholen").click();
+  await expect(page.getByText("Existing task", { exact: true })).toHaveCount(0);
+  await button(page, "Übung beenden").click();
+  await expect(
+    page.getByRole("heading", { name: "Einstellungen", level: 1 }),
+  ).toBeVisible();
+  expect(await row(page)).toEqual({ ...existing, onboarding: "skipped" });
+  await button(page, "Zurück zum Board").click();
+  await expect(page.getByText("Existing task", { exact: true })).toBeVisible();
+});

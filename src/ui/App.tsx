@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   Alert,
   BottomNavigation,
@@ -22,7 +28,14 @@ import { Settings } from "./Settings";
 import { useWorkspace } from "./useWorkspace";
 import { Notifications } from "./Notifications";
 import { useWhatsNew, WhatsNewDialog } from "./WhatsNew";
-import { updateHeld } from "./updateSafety";
+import { holdUpdate, updateHeld } from "./updateSafety";
+import {
+  practiceStore,
+  tourChapters,
+  TourCoach,
+  TourContext,
+  TourWelcome,
+} from "./Onboarding";
 
 type Editor =
   | { type: "task"; task?: Ticket }
@@ -35,42 +48,28 @@ function focusCard(id: string) {
     el?.focus({ preventScroll: true });
   });
 }
+type View = { board: Board; settings: boolean };
+const home: View = { board: "Aktuell", settings: false };
+type Practice = ReturnType<typeof practiceStore>;
+
 export function App() {
-  const { environment } = useEnvironment();
+  const { environment, store } = useEnvironment();
   const locale = useLocale();
-  const { text, dateLabel, timeLabel, format } = locale;
-  const {
-    data,
-    existingWorkspace,
-    now,
-    save,
-    error,
-    setError,
-    refresh,
-    notices,
-    notify,
-    dismiss,
-    clear,
-  } = useWorkspace();
-  const whatsNew = useWhatsNew(existingWorkspace);
-  const [board, select] = useState<Board>("Aktuell");
-  const [settings, configure] = useState(false);
-  const [editor, edit] = useState<Editor>();
-  const [places, setPlaces] = useState<string[]>([]);
-  const [showWarnings, warn] = useState(false);
+  const workspace = useWorkspace(store);
+  const { data, now, existingWorkspace, onboarding, setError } = workspace;
+  const [session, setSession] = useState<Practice>();
+  const [returnView, setReturnView] = useState<View>(home);
+  const [dismissed, dismissWelcome] = useState(false);
   const [offline, setOffline] = useState(false);
-  const scroller = useRef<HTMLElement>(null);
+  const settling = useRef(false);
   const safe = useRef(false);
-  useLayoutEffect(() => {
-    safe.current = Boolean(
-      data &&
-      existingWorkspace !== undefined &&
-      !editor &&
-      !error &&
-      !notices.some((notice) => notice.undo) &&
-      !whatsNew.notes,
-    );
-  }, [data, existingWorkspace, editor, error, notices, whatsNew.notes]);
+  const welcome = Boolean(
+    data && onboarding === "pending" && !dismissed && !session,
+  );
+  // A resumed pending first launch is still a new installation for What's New.
+  const whatsNew = useWhatsNew(
+    onboarding === "pending" ? false : existingWorkspace,
+  );
   useEffect(() => {
     if (import.meta.env.DEV) return;
     return registerScopedWorker(
@@ -89,6 +88,164 @@ export function App() {
       count ? navigator.setAppBadge(count) : navigator.clearAppBadge()
     ).catch(() => {});
   }, [count, environment.name]);
+
+  function startPractice(view: View) {
+    if (settling.current) return;
+    // The real store and current real notices stay in the mounted App. The
+    // practice planner gets an entirely separate in-memory store.
+    safe.current = false;
+    setReturnView(view);
+    setSession(practiceStore(locale));
+  }
+
+  async function finishPractice(status: "completed" | "skipped") {
+    if (settling.current) return;
+    settling.current = true;
+    const release = holdUpdate();
+    try {
+      await store.finishOnboarding(status);
+      await workspace.refresh();
+    } catch {
+      setError("saveFailed");
+    } finally {
+      dismissWelcome(true);
+      setSession(undefined);
+      settling.current = false;
+      release();
+    }
+  }
+
+  return session ? (
+    <PracticePlanner
+      store={session}
+      safe={safe}
+      offline={offline}
+      finish={finishPractice}
+    />
+  ) : (
+    <>
+      <Planner
+        workspace={workspace}
+        view={returnView}
+        safe={safe}
+        offline={offline}
+        welcome={welcome}
+        whatsNew={whatsNew}
+        startPractice={startPractice}
+      />
+      {welcome && (
+        <TourWelcome
+          start={() => startPractice(home)}
+          skip={() => void finishPractice("skipped")}
+        />
+      )}
+    </>
+  );
+}
+
+function PracticePlanner({
+  store,
+  safe,
+  offline,
+  finish,
+}: {
+  store: Practice;
+  safe: RefObject<boolean>;
+  offline: boolean;
+  finish: (status: "completed" | "skipped") => Promise<void>;
+}) {
+  const workspace = useWorkspace(store, false);
+  return (
+    <TourContext.Provider value={{ exit: () => void finish("skipped") }}>
+      <Planner
+        workspace={workspace}
+        view={tourChapters[0]}
+        safe={safe}
+        offline={offline}
+        finishPractice={finish}
+      />
+    </TourContext.Provider>
+  );
+}
+
+function Planner({
+  workspace,
+  view,
+  safe,
+  offline,
+  welcome = false,
+  whatsNew,
+  startPractice,
+  finishPractice,
+}: {
+  workspace: ReturnType<typeof useWorkspace>;
+  view: View;
+  safe: RefObject<boolean>;
+  offline: boolean;
+  welcome?: boolean;
+  whatsNew?: ReturnType<typeof useWhatsNew>;
+  startPractice?: (view: View) => void;
+  finishPractice?: (status: "completed" | "skipped") => Promise<void>;
+}) {
+  const { environment } = useEnvironment();
+  const locale = useLocale();
+  const { text, dateLabel, timeLabel, format } = locale;
+  const {
+    data,
+    existingWorkspace,
+    now,
+    save,
+    error,
+    setError,
+    refresh,
+    notices,
+    notify,
+    dismiss,
+    clear,
+  } = workspace;
+  const practice = Boolean(finishPractice);
+  const [step, setStep] = useState(0);
+  const [board, select] = useState<Board>(view.board);
+  const [settings, configure] = useState(view.settings);
+  const [editor, edit] = useState<Editor>();
+  const [places, setPlaces] = useState<string[]>([]);
+  const [showWarnings, warn] = useState(false);
+  const scroller = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    safe.current = Boolean(
+      !practice &&
+      !welcome &&
+      data &&
+      existingWorkspace !== undefined &&
+      !editor &&
+      !error &&
+      !notices.some((notice) => notice.undo) &&
+      !whatsNew?.notes,
+    );
+  }, [
+    practice,
+    welcome,
+    data,
+    existingWorkspace,
+    editor,
+    error,
+    notices,
+    whatsNew?.notes,
+    safe,
+  ]);
+  function changeStep(next: number) {
+    if (next === tourChapters.length) {
+      void finishPractice?.("completed");
+      return;
+    }
+    const chapter = tourChapters[next];
+    if (!chapter) return;
+    edit(undefined);
+    setStep(next);
+    select(chapter.board);
+    configure(chapter.settings);
+    scroller.current?.scrollTo(0, 0);
+  }
   function navigate(tab: Board) {
     select(tab);
     configure(false);
@@ -177,6 +334,11 @@ export function App() {
               TEST
             </Typography>
           )}
+          {practice && (
+            <Typography fontWeight={800} color="text.secondary">
+              {text.tourPractice}
+            </Typography>
+          )}
           <Typography variant="h1">
             {settings ? text.settings : text.board[board]}
           </Typography>
@@ -199,11 +361,25 @@ export function App() {
           ref={scroller}
           key={settings ? "settings" : board}
         >
+          {practice && (
+            <TourCoach
+              step={step}
+              back={() => changeStep(step - 1)}
+              next={() => changeStep(step + 1)}
+              exit={() => void finishPractice?.("skipped")}
+            />
+          )}
           {settings ? (
             <>
               <Settings
                 {...props}
-                showWhatsNew={whatsNew.version ? whatsNew.reopen : undefined}
+                practice={practice}
+                replayTour={
+                  startPractice
+                    ? () => startPractice({ board, settings: true })
+                    : undefined
+                }
+                showWhatsNew={whatsNew?.version ? whatsNew.reopen : undefined}
                 reset={() => {
                   clear();
                   warn(false);
@@ -321,6 +497,16 @@ export function App() {
                 aria-current={!settings && board === label ? "page" : undefined}
                 icon={<Icon size={22} strokeWidth={1.85} />}
                 label={text.board[label]}
+                sx={{
+                  minWidth: 0,
+                  px: 0.5,
+                  "& .MuiBottomNavigationAction-label": {
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere",
+                    textAlign: "center",
+                    lineHeight: 1.15,
+                  },
+                }}
               />
             );
           })}
@@ -336,6 +522,7 @@ export function App() {
             </Button>
           }
         >
+          <Typography variant="body2">{text.drawActionHelp}</Typography>
           <Typography color="text.secondary">
             {data.places.length ? text.drawMultiple : text.drawAddPlaces}
           </Typography>
@@ -362,7 +549,7 @@ export function App() {
       {editor?.type === "goal" && (
         <GoalEditor {...props} goal={editor.goal} currentPeriod={active} />
       )}
-      {whatsNew.notes && whatsNew.version && (
+      {whatsNew?.notes && whatsNew.version && (
         <WhatsNewDialog
           notes={whatsNew.notes}
           version={whatsNew.version}

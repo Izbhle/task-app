@@ -1,3 +1,4 @@
+import { skipFirstTour } from "./first-tour";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
@@ -30,6 +31,7 @@ test("fresh installs skip the popup; old workspace with no version sees current 
 }) => {
   await runningVersion(page, "v0.6.0");
   await page.goto("./");
+  await skipFirstTour(page);
   await expect(page.getByRole("heading", { name: "Aktuell" })).toBeVisible();
   await expect
     .poll(() => page.evaluate((k) => localStorage.getItem(k), key))
@@ -58,12 +60,14 @@ test("upgrade acknowledgement is independent for test and production, and no-not
 }) => {
   await runningVersion(page, "v0.5.1");
   await page.goto("./");
+  await skipFirstTour(page);
   await expect
     .poll(() => page.evaluate((k) => localStorage.getItem(k), key))
     .toBe("v0.5.1");
   const candidate = await context.newPage();
   await runningVersion(candidate, "v0.5.1");
   await candidate.goto("./test/");
+  await skipFirstTour(candidate);
   await expect
     .poll(() => candidate.evaluate((k) => localStorage.getItem(k), testKey))
     .toBe("v0.5.1");
