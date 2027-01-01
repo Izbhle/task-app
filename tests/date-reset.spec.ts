@@ -170,21 +170,11 @@ for (const scheme of ["light", "dark"] as const) {
     const deadline = page.getByLabel("Frist", { exact: true });
     const label = "Wichtig · Vorrang ab 48 Stunden vorher";
     const important = page.getByRole("switch", { name: label });
-    await deadline.fill("2027-01-30");
-    // Click the visible label as a user would; this also ends date editing.
-    await expect(important).not.toBeChecked();
-    const events: string[] = [];
-    // Bounded, synthetic-only event evidence if this genuine interaction fails
-    // again. No values, page content, cookies or network data are captured.
-    await page.exposeFunction("recordCompactSwitchEvent", (event: string) => {
-      if (events.length < 40) events.push(event);
-    });
-    await important.evaluate((input: HTMLInputElement) => {
-      const record = (
-        window as unknown as {
-          recordCompactSwitchEvent: (entry: string) => Promise<void>;
-        }
-      ).recordCompactSwitchEvent;
+    // Install bounded, synthetic-only diagnostics before editing. The
+    // interaction below retains its fill -> assertion -> click sequence.
+    await page.evaluate(() => {
+      const events: string[] = [];
+      Object.assign(window, { compactSwitchEvents: events });
       for (const kind of [
         "pointerdown",
         "pointerup",
@@ -197,25 +187,39 @@ for (const scheme of ["light", "dark"] as const) {
         document.addEventListener(
           kind,
           (event) => {
+            if (events.length >= 40) return;
+            const input = document.querySelector<HTMLInputElement>(
+              'input[role="switch"]',
+            );
             const target = event.target as HTMLElement;
             const category =
-              target === input
+              input && target === input
                 ? "switch"
-                : target.closest("label") === input.closest("label")
+                : input && target.closest("label") === input.closest("label")
                   ? "switch-label"
                   : target instanceof HTMLInputElement
                     ? target.type
                     : target.tagName;
-            void record(`${kind}:${category}:checked=${input.checked}`);
+            events.push(
+              `${kind}:${category}:checked=${input?.checked ?? "absent"}`,
+            );
           },
           true,
         );
       }
     });
+    await deadline.fill("2027-01-30");
+    // Click the visible label as a user would; this also ends date editing.
+    await expect(important).not.toBeChecked();
     try {
       await page.getByText(label, { exact: true }).click();
       await expect(important).toBeChecked();
     } catch (error) {
+      const events = await page.evaluate(
+        () =>
+          (window as unknown as { compactSwitchEvents: string[] })
+            .compactSwitchEvents,
+      );
       console.info("Compact switch event order:", events.join(" | "));
       throw error;
     }
