@@ -104,9 +104,10 @@ it("carries the genuine palette changes through the corrective regular candidate
   expect(notes[0].changes.de[0]).toContain("ruhigeres Farbschema");
 });
 
-it("describes only the installed iOS tab-bar change since the approved palette", () => {
-  const notes = updateNotes(releaseNotes, "v0.8.6", "v0.8.5", true);
-  expect(notes.map((note) => note.version)).toEqual(["v0.8.6"]);
+it("describes the delivered installed iOS pill-shaped tab bar since the approved palette", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.7", "v0.8.5", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.7"]);
   expect(notes[0].changes.en[0]).toContain("installed on the iOS Home Screen");
+  expect(notes[0].changes.en[0]).toContain("pill-shaped");
   expect(notes[0].changes.de[0]).toContain("iOS-Home-Bildschirm");
 });
