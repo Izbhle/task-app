@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.9",
+    changes: {
+      de: [
+        "Vorsätze, ihre Fortschrittsanzeige und zugehörige Aktionen verwenden jetzt ein warmes, dezentes Kupferorange statt Violett.",
+      ],
+      en: [
+        "Goals, their progress and related actions now use restrained warm copper-orange instead of purple.",
+      ],
+    },
+  },
+  {
     version: "v0.8.7",
     changes: {
       de: [

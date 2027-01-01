@@ -290,7 +290,7 @@ function GoalCard({
   }
   return (
     <Tile
-      purple
+      goalTone
       id={g.id}
       icon={<Repeat2 size={21} />}
       title={g.title}
@@ -368,7 +368,7 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
     <Tile
       id={h.id}
       title={title}
-      purple={period}
+      goalTone={period}
       icon={
         period ? (
           <Repeat2 />

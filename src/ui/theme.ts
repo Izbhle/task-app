@@ -5,7 +5,8 @@ import { createTheme, type PaletteMode } from "@mui/material";
 export const appColors = {
   light: {
     primary: "#066450",
-    secondary: "#67576b",
+    secondary: "#98572f",
+    secondaryHover: "#7f4827",
     canvas: "#f5f5f2",
     paper: "#ffffff",
     text: "#252b29",
@@ -13,7 +14,7 @@ export const appColors = {
     urgent: "#ac321a",
     testAccent: "#965600",
     onAccent: "#ffffff",
-    goalSurface: "#f1eff2",
+    goalSurface: "#f5eee8",
     actionSurface: "#e8efea",
     illustrationBack: "#e8e7e1",
     illustrationFront: "#e1e7e2",
@@ -23,7 +24,8 @@ export const appColors = {
   },
   dark: {
     primary: "#a4c8b9",
-    secondary: "#c5b7cb",
+    secondary: "#dca27b",
+    secondaryHover: "#c38e6b",
     canvas: "#1b1e1c",
     paper: "#262a27",
     text: "#f0f2ef",
@@ -31,7 +33,7 @@ export const appColors = {
     urgent: "#ffb4a9",
     testAccent: "#ffbd61",
     onAccent: "#1b1e1c",
-    goalSurface: "#2d2930",
+    goalSurface: "#352e28",
     actionSurface: "#303d35",
     illustrationBack: "#30332f",
     illustrationFront: "#3a4039",
@@ -47,7 +49,11 @@ export function createAppTheme(mode: PaletteMode) {
     palette: {
       mode,
       primary: { main: colors.primary, contrastText: colors.onAccent },
-      secondary: { main: colors.secondary, contrastText: colors.onAccent },
+      secondary: {
+        main: colors.secondary,
+        dark: colors.secondaryHover,
+        contrastText: colors.onAccent,
+      },
       background: { default: colors.canvas, paper: colors.paper },
       text: { primary: colors.text, secondary: colors.muted },
       error: { main: colors.urgent },

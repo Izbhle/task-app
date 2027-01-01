@@ -11,11 +11,15 @@ for (const mode of ["light", "dark"] as const) {
       expect(palette.mode).toBe(mode);
       expect(palette.primary.main).toBe(colors.primary);
       expect(palette.secondary.main).toBe(colors.secondary);
+      expect(palette.secondary.dark).toBe(colors.secondaryHover);
       expect(palette.background.default).toBe(colors.canvas);
       expect(palette.background.paper).toBe(colors.paper);
       expect(palette.text.primary).toBe(colors.text);
       expect(palette.text.secondary).toBe(colors.muted);
       expect(palette.error.main).toBe(colors.urgent);
+      expect(palette.warning.main).toBe(colors.testAccent);
+      expect(palette.warning.main).not.toBe(palette.secondary.main);
+      expect(palette.primary.main).not.toBe(palette.secondary.main);
     });
 
     it("keeps normal text and meaningful accents legible on their surfaces", () => {
@@ -35,8 +39,16 @@ for (const mode of ["light", "dark"] as const) {
       expect(
         getContrastRatio(colors.primary, colors.actionSurface),
       ).toBeGreaterThanOrEqual(4.5);
+      for (const surface of [colors.goalSurface, colors.paper, colors.canvas]) {
+        expect(
+          getContrastRatio(colors.secondary, surface),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
       expect(
-        getContrastRatio(colors.secondary, colors.goalSurface),
+        getContrastRatio(
+          palette.secondary.contrastText,
+          palette.secondary.dark,
+        ),
       ).toBeGreaterThanOrEqual(4.5);
       expect(
         getContrastRatio(colors.urgent, colors.paper),
