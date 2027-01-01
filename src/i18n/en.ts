@@ -272,7 +272,7 @@ export const en = {
     },
     settings: {
       title: "Your app, your data",
-      body: "Find language, places, time windows, goal and backup reminders, unlimited undo and app icon badges (where supported) here. Your data stays on this device, not on a server. Back it up regularly; importing replaces existing data. The app works offline after setup. Replay this tour any time. All practice data is discarded when you finish.",
+      body: "Find language, places, time windows, goal and backup reminders, unlimited undo and app icon badges (where supported) here. Your data stays on this device, not on a server. Back it up regularly; importing replaces existing data. The app works offline after setup. Replay this tour any time. When you finish, all practice data is discarded and you return to the view where you started.",
     },
   },
   board: {

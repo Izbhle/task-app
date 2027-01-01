@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.2",
+    changes: {
+      de: [
+        "Markierte Navigationsschaltflächen in der Einführung pulsieren sanft, sofern reduzierte Bewegung nicht aktiviert ist. Im letzten Schritt gibt es nur noch eine Schaltfläche zum Abschließen.",
+      ],
+      en: [
+        "Highlighted destinations in the tour gently pulse unless reduced motion is enabled. The last step has one clear Finish action.",
+      ],
+    },
+  },
+  {
     version: "v0.8.1",
     changes: {
       de: [

@@ -68,3 +68,18 @@ it("retains the delivered onboarding and naming notes plus the guided transition
   expect(notes[1].changes.de.join(" ")).toContain("Klarere Bezeichnungen");
   expect(notes[1].changes.en.join(" ")).toContain("Clearer labels");
 });
+
+it("includes the final pulse and single completion action along with the actual delivered onboarding and naming history", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.2", "v0.7.5", true);
+  expect(notes.map((note) => note.version)).toEqual([
+    "v0.8.2",
+    "v0.8.1",
+    "v0.8.0",
+  ]);
+  expect(notes[0].changes.de.join(" ")).toContain("pulsieren sanft");
+  expect(notes[0].changes.en.join(" ")).toContain("one clear Finish action");
+  expect(notes[1].changes.en.join(" ")).toContain(
+    "Select the highlighted control",
+  );
+  expect(notes[2].changes.en.join(" ")).toContain("Clearer labels");
+});
