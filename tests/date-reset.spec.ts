@@ -173,8 +173,52 @@ for (const scheme of ["light", "dark"] as const) {
     await deadline.fill("2027-01-30");
     // Click the visible label as a user would; this also ends date editing.
     await expect(important).not.toBeChecked();
-    await page.getByText(label, { exact: true }).click();
-    await expect(important).toBeChecked();
+    const events: string[] = [];
+    // Bounded, synthetic-only event evidence if this genuine interaction fails
+    // again. No values, page content, cookies or network data are captured.
+    await page.exposeFunction("recordCompactSwitchEvent", (event: string) => {
+      if (events.length < 40) events.push(event);
+    });
+    await important.evaluate((input: HTMLInputElement) => {
+      const record = (
+        window as unknown as {
+          recordCompactSwitchEvent: (entry: string) => Promise<void>;
+        }
+      ).recordCompactSwitchEvent;
+      for (const kind of [
+        "pointerdown",
+        "pointerup",
+        "click",
+        "focusin",
+        "focusout",
+        "input",
+        "change",
+      ]) {
+        document.addEventListener(
+          kind,
+          (event) => {
+            const target = event.target as HTMLElement;
+            const category =
+              target === input
+                ? "switch"
+                : target.closest("label") === input.closest("label")
+                  ? "switch-label"
+                  : target instanceof HTMLInputElement
+                    ? target.type
+                    : target.tagName;
+            void record(`${kind}:${category}:checked=${input.checked}`);
+          },
+          true,
+        );
+      }
+    });
+    try {
+      await page.getByText(label, { exact: true }).click();
+      await expect(important).toBeChecked();
+    } catch (error) {
+      console.info("Compact switch event order:", events.join(" | "));
+      throw error;
+    }
     await expect(deadline).toHaveValue("2027-01-30");
     await important.focus();
     await important.press("Space");

@@ -153,11 +153,27 @@ export function TaskEditor({
   const due = typeof t.due === "number" ? day(t.due) : (t.due ?? "");
   const at = typeof t.due === "number" ? time(t.due) : "";
   const end = effective(t, data);
-  function setDue(date: string, clock: string) {
-    set({
-      ...t,
-      due: date ? (clock ? local(date, 0, minutes(clock)) : date) : null,
-      important: !!date && t.important,
+  // Native input/change/blur and switch activation can occur in the same
+  // interaction. Compose edits against the latest draft rather than replacing
+  // other fields with a callback's render snapshot.
+  function setDueDate(date: string) {
+    set((draft) => {
+      const clock = typeof draft.due === "number" ? time(draft.due) : "";
+      return {
+        ...draft,
+        due: date ? (clock ? local(date, 0, minutes(clock)) : date) : null,
+        important: !!date && draft.important,
+      };
+    });
+  }
+  function setDueTime(clock: string) {
+    set((draft) => {
+      const date = typeof draft.due === "number" ? day(draft.due) : draft.due;
+      if (!date) return draft;
+      return {
+        ...draft,
+        due: clock ? local(date, 0, minutes(clock)) : date,
+      };
     });
   }
   async function submit(direct = false) {
@@ -253,7 +269,7 @@ export function TaskEditor({
             clearLabel={text.clearDue}
             type="date"
             value={due}
-            change={(date) => setDue(date, at)}
+            change={setDueDate}
           />
           {due && (
             <>
@@ -263,14 +279,19 @@ export function TaskEditor({
                 type="time"
                 hint={text.endOfDayHint}
                 value={at}
-                change={(clock) => setDue(due, clock)}
+                change={setDueTime}
               />
               <FormControlLabel
                 label={text.importantHint}
                 control={
                   <Switch
                     checked={t.important}
-                    onChange={(_, important) => set({ ...t, important })}
+                    onChange={(_, important) =>
+                      set((draft) => ({
+                        ...draft,
+                        important: !!draft.due && important,
+                      }))
+                    }
                   />
                 }
               />
