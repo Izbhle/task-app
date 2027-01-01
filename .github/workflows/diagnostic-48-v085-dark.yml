@@ -1,0 +1,35 @@
+name: Diagnostic 48 v0.8.5 dark
+on:
+  push:
+    branches: [diagnostic/48-v085-dark]
+permissions:
+  contents: read
+jobs:
+  visual:
+    if: github.repository == 'Izbhle/task-app' && github.ref == 'refs/heads/diagnostic/48-v085-dark' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node diagnostics/palette-48-dark.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: palette-48-v085-dark
+          path: |
+            palette-evidence/01-empty.png
+            palette-evidence/02-toast.png
+            palette-evidence/03-task-pool.png
+            palette-evidence/04-now-goal.png
+            palette-evidence/05-form.png
+            palette-evidence/06-settings.png
+            palette-evidence/proof.json
+          if-no-files-found: error
+          retention-days: 3
