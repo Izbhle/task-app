@@ -114,8 +114,8 @@ test("a resumed pending onboarding establishes the latest baseline without a com
     .poll(() => page.evaluate((k) => localStorage.getItem(k), key))
     .toBe("v0.7.5");
   await page.getByRole("button", { name: "Einführung starten" }).click();
-  await expect(page.locator("[data-tour-step]")).toHaveAttribute(
-    "data-tour-step",
+  await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+    "data-tour-transition",
     "pool",
   );
   // The actual new installation's pending marker must survive a version change,

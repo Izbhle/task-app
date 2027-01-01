@@ -220,6 +220,11 @@ export const en = {
   tourBack: "Back",
   tourNext: "Next",
   tourFinish: "Finish the tour",
+  tourTransitionTitle: (destination: string) => `Go to ${destination}`,
+  tourTransitionTab: "Select the highlighted tab below to open this step.",
+  tourTransitionSettings:
+    "Select the highlighted gear at the top right to open this step.",
+  tourCancelTransition: (step: number) => `Return to step ${step}`,
   tourProgress: (step: number, total: number) => `Step ${step} of ${total}`,
   tourDialogHint:
     "Try this feature. Changes affect only your practice session.",

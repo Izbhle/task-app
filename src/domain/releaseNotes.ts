@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.1",
+    changes: {
+      de: [
+        "Die Einführung markiert den nächsten Tab oder das Einstellungs-Zahnrad. Wähle die markierte Schaltfläche, um den Wechsel selbst auszuführen.",
+      ],
+      en: [
+        "The tour highlights the next tab or Settings gear. Select the highlighted control to make the transition yourself.",
+      ],
+    },
+  },
+  {
     version: "v0.8.0",
     changes: {
       de: [

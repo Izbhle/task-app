@@ -336,16 +336,27 @@ test("T18 waits for an in-progress guided practice before auto-updating", async 
     await open(page, site.candidate);
     await button(page, "Einstellungen").click();
     await button(page, "Einführung wiederholen").click();
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "pool",
+    );
+    site.publish();
+    await resume(page);
+    await waiting(page);
+    await page.waitForTimeout(3000);
+    // The pending, user-guided navigation is itself protected from reload.
+    await expect(version(page)).toHaveAttribute("content", first);
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "pool",
+    );
+    await button(page, "Aufgabenpool").click();
     await expect(page.locator("[data-tour-step]")).toHaveAttribute(
       "data-tour-step",
       "pool",
     );
     await button(page, "Neue Aufgabe").click();
     await page.getByLabel("Titel", { exact: true }).fill("Practice only");
-    site.publish();
-    await resume(page);
-    await waiting(page);
-    await page.waitForTimeout(3000);
     await expect(version(page)).toHaveAttribute("content", first);
     await expect(page.getByLabel("Titel", { exact: true })).toHaveValue(
       "Practice only",

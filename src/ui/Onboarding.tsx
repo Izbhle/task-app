@@ -131,29 +131,51 @@ export function TourWelcome({
   );
 }
 
+// Highlight the actual destination, not a mock tab. Textual guidance plus
+// programmatic focus make the cue usable independently of color or motion.
+export const tourDestinationDescription =
+  "tour-step-heading tour-transition-help";
+export const tourDestinationStyle = {
+  outline: "3px solid",
+  outlineColor: "primary.main",
+  color: "primary.main",
+  outlineOffset: "-3px",
+  bgcolor: "var(--app-action-surface)",
+  borderRadius: "8px",
+} as const;
+
 export function TourCoach({
   step,
+  pendingStep,
+  cancelTransition,
   back,
   next,
   exit,
 }: {
   step: number;
+  pendingStep?: number;
+  cancelTransition: () => void;
   back: () => void;
   next: () => void;
   exit: () => void;
 }) {
   const { text } = useLocale();
-  const chapter = tourChapters[step];
+  const chapter = tourChapters[Math.max(0, step)];
+  const destination =
+    pendingStep === undefined ? undefined : tourChapters[pendingStep];
+  const navigating = destination !== undefined;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (navigating) return; // Planner focuses the actual destination control.
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "nearest" });
-  }, [step]);
+  }, [step, navigating]);
   return (
     <Paper
       component="section"
       aria-labelledby="tour-step-heading"
-      data-tour-step={chapter.id}
+      data-tour-step={step < 0 ? "start" : chapter.id}
+      data-tour-transition={destination?.id}
       elevation={0}
       sx={{
         p: 2,
@@ -165,7 +187,7 @@ export function TourCoach({
     >
       <Stack gap={1.25}>
         <Typography color="text.secondary" variant="body2" role="status">
-          {text.tourProgress(step + 1, tourChapters.length)}
+          {text.tourProgress(Math.max(1, step + 1), tourChapters.length)}
         </Typography>
         <Typography
           component="h2"
@@ -174,19 +196,47 @@ export function TourCoach({
           tabIndex={-1}
           variant="h6"
         >
-          {text.tour[chapter.id].title}
+          {destination
+            ? text.tourTransitionTitle(
+                destination.settings
+                  ? text.settings
+                  : text.board[destination.board],
+              )
+            : text.tour[chapter.id].title}
         </Typography>
-        <Typography variant="body2">{text.tour[chapter.id].body}</Typography>
+        <Typography
+          id={destination ? "tour-transition-help" : undefined}
+          role={destination ? "status" : undefined}
+          variant="body2"
+        >
+          {destination
+            ? destination.settings
+              ? text.tourTransitionSettings
+              : text.tourTransitionTab
+            : text.tour[chapter.id].body}
+        </Typography>
         <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
           <Button onClick={exit} color="inherit">
             {text.tourExit}
           </Button>
-          <Button onClick={back} disabled={step === 0}>
-            {text.tourBack}
-          </Button>
-          <Button onClick={next} variant="contained">
-            {step === tourChapters.length - 1 ? text.tourFinish : text.tourNext}
-          </Button>
+          {navigating ? (
+            step >= 0 && (
+              <Button onClick={cancelTransition}>
+                {text.tourCancelTransition(step + 1)}
+              </Button>
+            )
+          ) : (
+            <>
+              <Button onClick={back} disabled={step === 0}>
+                {text.tourBack}
+              </Button>
+              <Button onClick={next} variant="contained">
+                {step === tourChapters.length - 1
+                  ? text.tourFinish
+                  : text.tourNext}
+              </Button>
+            </>
+          )}
         </Stack>
       </Stack>
     </Paper>
