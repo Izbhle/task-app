@@ -55,9 +55,11 @@ try {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
     colorScheme: "dark", reducedMotion: "reduce",
     locale: "de-DE", timezoneId: "Europe/Berlin",
-    serviceWorkers: "block",
+    serviceWorkers: "allow",
   });
   // Fresh disposable context, actual TEST resources only; no account or PROD writes.
+  // The actual production-mode app requires its scoped worker. Blocking it
+  // triggers its offline-registration error modal (see src/worker.ts).
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     return url.origin === new URL(testUrl).origin &&
@@ -71,8 +73,19 @@ try {
   const title = () => page.getByLabel("Titel", { exact: true });
   const tile = (name) => page.locator(".tile").filter({ hasText: name });
   const toast = (name) => page.getByRole("group", { name, exact: true });
+  const scopedWorker = async () => {
+    const registrations = await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistrations()).map((registration) => ({
+        scope: registration.scope,
+        script: registration.active?.scriptURL,
+        state: registration.active?.state,
+      })),
+    );
+    assert.deepEqual(registrations, [{ scope: testUrl, script: testUrl + "sw.js", state: "activated" }]);
+  };
   const identity = async () => {
     assert.equal(page.url(), testUrl);
+    await scopedWorker();
     await expect(page.locator('meta[name="task-app-environment"]')).toHaveAttribute("content", "test");
     await expect(page.locator('meta[name="task-app-version"]')).toHaveAttribute("content", version);
     await expect(page.locator("header")).toContainText("TEST");
@@ -86,6 +99,13 @@ try {
     proof.captures.push({ file: name + ".png", sha256: hash(await readFile(path)) });
   };
   await page.goto(testUrl, { waitUntil: "domcontentloaded" });
+  // Actual live SW registration must succeed before the first interaction.
+  await page.waitForFunction(async (url) => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    return registrations.length === 1 && registrations[0].scope === url &&
+      registrations[0].active?.scriptURL === url + "sw.js" &&
+      registrations[0].active?.state === "activated";
+  }, testUrl, { timeout: 30000 });
   const skip = button("Einführung überspringen");
   const board = page.getByRole("heading", { name: "Aktuell", level: 1 });
   await expect(skip.or(board).first()).toBeVisible();
@@ -146,6 +166,8 @@ try {
   await expect(page.getByText("App-Version " + version, { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Sprache" })).toBeVisible();
   await capture("06-settings");
+  await expect(page.getByText("Offline verfügbar", { exact: true })).toBeVisible();
+  proof.worker = { scope: testUrl, script: testUrl + "sw.js", state: "activated" };
   proof.chromium = browser.version();
   proof.viewport = "390x844";
   proof.prefersColorScheme = "dark";
