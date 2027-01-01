@@ -69,7 +69,7 @@ for (const standalone of [undefined, false, true] as const) {
     await skipFirstTour(page);
     const nav = page.getByRole("navigation");
     const bar = nav.locator(".MuiBottomNavigation-root");
-    const expectedRadius = standalone === true ? "24px" : "0px";
+    const expectedRadius = standalone === true ? "9999px" : "0px";
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(bar).toHaveCSS("border-top-left-radius", expectedRadius);
@@ -92,6 +92,21 @@ for (const standalone of [undefined, false, true] as const) {
             : "rgb(38, 42, 39)",
       );
       await expect(nav).toHaveCSS("position", "static");
+      for (const selector of ["html", "body"]) {
+        await expect(page.locator(selector)).toHaveCSS(
+          "overscroll-behavior-y",
+          standalone === true ? "none" : "auto",
+        );
+        await expect(page.locator(selector)).not.toHaveCSS(
+          "overflow-y",
+          "hidden",
+        );
+      }
+      await expect(page.locator("main")).toHaveCSS(
+        "overscroll-behavior-y",
+        standalone === true ? "none" : "contain",
+      );
+      await expect(page.locator("main")).toHaveCSS("overflow-y", "auto");
       expect(await checkLayout(page)).toBeCloseTo(71, 0);
     }
     await expect(button(page, "Aktuell")).toHaveAttribute(
@@ -160,5 +175,49 @@ test("installed iOS cue remains a real focusable destination", async ({
     page.getByRole("heading", { name: "Aufgabenpool", level: 1 }),
   ).toBeVisible();
   await expect(target).not.toHaveAttribute("data-tour-target", /./);
+  await checkLayout(page);
+});
+
+test("installed iOS retains real board scrolling with stable normal-flow chrome", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { value: true }),
+  );
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("./");
+  await skipFirstTour(page);
+  await button(page, "Einstellungen").click();
+  const main = page.locator("main");
+  const header = page.locator("header");
+  const nav = page.getByRole("navigation");
+  const initialHeader = await header.boundingBox();
+  const initialNav = await nav.boundingBox();
+  const maximum = await main.evaluate(
+    (element) => element.scrollHeight - element.clientHeight,
+  );
+  expect(maximum).toBeGreaterThan(0);
+  await main.hover();
+  await page.mouse.wheel(0, 10000);
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollTop))
+    .toBeCloseTo(maximum, 0);
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollTop))
+    .toBeCloseTo(maximum, 0);
+  expect(await header.boundingBox()).toEqual(initialHeader);
+  expect(await nav.boundingBox()).toEqual(initialNav);
+  await page.mouse.wheel(0, -10000);
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollTop))
+    .toBe(0);
+  await page.mouse.wheel(0, -400);
+  await expect
+    .poll(() => main.evaluate((element) => element.scrollTop))
+    .toBe(0);
+  expect(await header.boundingBox()).toEqual(initialHeader);
+  expect(await nav.boundingBox()).toEqual(initialNav);
+  await button(page, "Zurück zum Board").click();
   await checkLayout(page);
 });

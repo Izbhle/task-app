@@ -9,13 +9,13 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
-    version: "v0.8.6",
+    version: "v0.8.7",
     changes: {
       de: [
-        "Auf dem iOS-Home-Bildschirm hat die installierte App eine dezent eingerückte, abgerundete Tab-Leiste. Bei sehr schmalen Ansichten bleibt die bisherige Leiste erhalten.",
+        "Auf dem iOS-Home-Bildschirm hat die installierte App eine dezent eingerückte Tab-Leiste mit vollständig runden Enden. Bei sehr schmalen Ansichten bleibt die bisherige Leiste erhalten.",
       ],
       en: [
-        "When installed on the iOS Home Screen, the app has a subtly inset, rounded tab bar. Very narrow views keep the existing bar.",
+        "When installed on the iOS Home Screen, the app has a subtly inset, pill-shaped tab bar. Very narrow views keep the existing bar.",
       ],
     },
   },
