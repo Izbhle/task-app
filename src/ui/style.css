@@ -167,6 +167,22 @@ input[type="time"] {
     padding-block: 4px;
   }
 }
+/* A finite, non-flashing cue on the real guided destination. The normal
+   primary outline remains afterward; motion never controls navigation. */
+@keyframes tour-destination-pulse {
+  0%,
+  100% {
+    outline-offset: -3px;
+  }
+  50% {
+    outline-offset: -7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tour-target] {
+    animation: tour-destination-pulse 1.4s ease-in-out 3;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

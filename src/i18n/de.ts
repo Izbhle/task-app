@@ -273,7 +273,7 @@ export const de = {
     },
     settings: {
       title: "Deine App, deine Daten",
-      body: "Hier findest du Sprache, Orte, Zeitfenster, Erinnerungen an Vorsätze und Datensicherung, Rückgängig ohne Zeitlimit und den Hinweis am App-Symbol, falls unterstützt. Alle Daten liegen auf deinem Gerät, nicht auf einem Server. Sichere sie regelmäßig per Export; beim Import werden vorhandene Daten ersetzt. Die App funktioniert nach der Einrichtung offline. Du kannst die Einführung jederzeit wiederholen. Beim Abschluss werden alle Übungsdaten verworfen.",
+      body: "Hier findest du Sprache, Orte, Zeitfenster, Erinnerungen an Vorsätze und Datensicherung, Rückgängig ohne Zeitlimit und den Hinweis am App-Symbol, falls unterstützt. Alle Daten liegen auf deinem Gerät, nicht auf einem Server. Sichere sie regelmäßig per Export; beim Import werden vorhandene Daten ersetzt. Die App funktioniert nach der Einrichtung offline. Du kannst die Einführung jederzeit wiederholen. Beim Abschluss werden alle Übungsdaten verworfen und du kehrst zur ursprünglichen Ansicht zurück.",
     },
   },
   board: {

@@ -164,6 +164,7 @@ export function TourCoach({
   const destination =
     pendingStep === undefined ? undefined : tourChapters[pendingStep];
   const navigating = destination !== undefined;
+  const finishing = !navigating && step === tourChapters.length - 1;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (navigating) return; // Planner focuses the actual destination control.
@@ -216,9 +217,11 @@ export function TourCoach({
             : text.tour[chapter.id].body}
         </Typography>
         <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
-          <Button onClick={exit} color="inherit">
-            {text.tourExit}
-          </Button>
+          {!finishing && (
+            <Button onClick={exit} color="inherit">
+              {text.tourExit}
+            </Button>
+          )}
           {navigating ? (
             step >= 0 &&
             pendingStep !== step && (
@@ -232,9 +235,7 @@ export function TourCoach({
                 {text.tourBack}
               </Button>
               <Button onClick={next} variant="contained">
-                {step === tourChapters.length - 1
-                  ? text.tourFinish
-                  : text.tourNext}
+                {finishing ? text.tourFinish : text.tourNext}
               </Button>
             </>
           )}

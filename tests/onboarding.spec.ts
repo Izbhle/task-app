@@ -400,6 +400,20 @@ for (const language of ["de", "en"] as const) {
 
     await followNext("archive", t.archive, "settings", t.settings);
     await chapter("settings", t.settings);
+    const finalCoach = page.locator("[data-tour-step]");
+    await expect(finalCoach.getByRole("button")).toHaveCount(2);
+    await expect(button(page, t.exit)).toHaveCount(0);
+    await expect(button(page, t.finish)).toBeVisible();
+    await expect(button(page, t.back)).toBeVisible();
+    // Back remains available without exposing a second tour-closing action.
+    await button(page, t.back).click();
+    await (await cue("settings", t.settings, "archive", t.archive)).click();
+    await chapter("archive", t.archive);
+    await expect(button(page, t.exit)).toBeVisible();
+    await followNext("archive", t.archive, "settings", t.settings);
+    await chapter("settings", t.settings);
+    await expect(finalCoach.getByRole("button")).toHaveCount(2);
+    await expect(button(page, t.exit)).toHaveCount(0);
     await expect(button(page, t.export)).toBeDisabled();
     await expect(page.locator('input[type="file"]')).toBeDisabled();
     const languageField = page.getByRole("combobox", {
@@ -559,3 +573,111 @@ test("interrupted or skipped first tour is independent of the other environment;
   await button(page, "Zurück zum Board").click();
   await expect(page.getByText("Existing task", { exact: true })).toBeVisible();
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`tour destination gently pulses in ${colorScheme}, stays marked, and respects reduced motion`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.goto("./");
+    await button(page, "Einführung starten").click();
+    const target = button(page, "Aufgabenpool");
+    await expect(target).toHaveAttribute("data-tour-target", "Vorgeplant");
+    await expect(target).toBeFocused();
+    await expect(target).toHaveCSS("animation-name", "none");
+    await expect(target).toHaveCSS("outline-offset", "-3px");
+
+    // Start the optional motion only after the actual cue is visible so the
+    // test does not depend on wall-clock timing or the speed of page loading.
+    await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+    await expect(target).toHaveCSS("animation-name", "tour-destination-pulse");
+    await expect(target).toHaveCSS("animation-iteration-count", "3");
+    const measured = await target.evaluate((element) => {
+      const pulse = element
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation &&
+            animation.animationName === "tour-destination-pulse",
+        );
+      if (!pulse) throw new Error("Missing actual destination animation");
+      const sample = () => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          box: [x, y, width, height],
+          offset: Number.parseFloat(style.outlineOffset),
+          color: style.outlineColor,
+          opacity: style.opacity,
+        };
+      };
+      // Inspect a real CSS animation at defined offsets, not arbitrary sleeps.
+      const duration = Number(pulse.effect?.getTiming().duration);
+      pulse.pause();
+      pulse.currentTime = 0;
+      const start = sample();
+      pulse.currentTime = duration / 2;
+      const middle = sample();
+      pulse.finish();
+      const end = sample();
+      return { duration, start, middle, end };
+    });
+    expect(measured.duration).toBe(1400);
+    expect(measured.start.offset).toBeCloseTo(-3);
+    expect(measured.middle.offset).toBeLessThan(-5);
+    expect(measured.end.offset).toBeCloseTo(-3);
+    expect(measured.middle.color).toBe(measured.start.color);
+    expect(measured.end.color).toBe(measured.start.color);
+    expect(measured.middle.opacity).toBe(measured.start.opacity);
+    expect(measured.middle.box).toEqual(measured.start.box);
+    expect(measured.end.box).toEqual(measured.start.box);
+
+    // Completing the visual cycles cannot change the active board or chapter.
+    await expect(
+      page.getByRole("heading", { name: "Aktuell", level: 1 }),
+    ).toBeVisible();
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "pool",
+    );
+    await expect(target).toHaveCSS("outline-width", "3px");
+    await expect(target).toHaveCSS("outline-offset", "-3px");
+    await target.press("Enter");
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "pool",
+    );
+    await expect(target).not.toHaveAttribute("data-tour-target", /./);
+    await expect(target).toHaveCSS("animation-name", "none");
+
+    // Both kinds of actual destination get the cue, even on a narrow screen.
+    await button(page, "Weiter").click();
+    const gear = button(page, "Einstellungen");
+    await expect(gear).toHaveAttribute("data-tour-target", "settings");
+    await expect(gear).toBeFocused();
+    await expect(gear).toHaveCSS("animation-name", "tour-destination-pulse");
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await expect(gear).toHaveCSS("animation-name", "none");
+    await expect(gear).toHaveCSS("outline-offset", "-3px");
+    await expect(gear).toHaveCSS("outline-width", "3px");
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "pool",
+    );
+    await expect(page.locator("[data-tour-transition]")).toHaveAttribute(
+      "data-tour-transition",
+      "contexts",
+    );
+    await gear.click();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "contexts",
+    );
+    await button(page, "Übung beenden").click();
+    await expect(page.locator("[data-tour-target]")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Aktuell", level: 1 }),
+    ).toBeFocused();
+  });
+}
