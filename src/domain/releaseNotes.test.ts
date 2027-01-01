@@ -96,3 +96,10 @@ it("lists only the new palette note since the logo release", () => {
   expect(notes.map((note) => note.version)).toEqual(["v0.8.4"]);
   expect(notes[0].changes.en[0]).toContain("quieter light and dark palette");
 });
+
+it("carries the genuine palette changes through the corrective regular candidate", () => {
+  const notes = updateNotes(releaseNotes, "v0.8.5", "v0.8.3", true);
+  expect(notes.map((note) => note.version)).toEqual(["v0.8.4"]);
+  expect(notes[0].changes.en[0]).toContain("quieter light and dark palette");
+  expect(notes[0].changes.de[0]).toContain("ruhigeres Farbschema");
+});

@@ -152,3 +152,95 @@ test.describe("iPhone task fields", () => {
     }
   });
 });
+
+// The real label and keyboard switch remain usable in the compact scrolled
+// editor immediately after a native date edit, and the result persists.
+for (const scheme of ["light", "dark"] as const) {
+  test(`compact ${scheme} deadline exposes an operable important switch`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await button(page, "Aufgabenpool").click();
+    await button(page, "Neue Aufgabe").click();
+    await page
+      .getByLabel("Titel", { exact: true })
+      .fill("Urgent compact fixture");
+    await button(page, "Weitere Optionen").click();
+    const deadline = page.getByLabel("Frist", { exact: true });
+    const label = "Wichtig · Vorrang ab 48 Stunden vorher";
+    const important = page.getByRole("switch", { name: label });
+    // Install bounded, synthetic-only diagnostics before editing. The
+    // interaction below retains its fill -> assertion -> click sequence.
+    await page.evaluate(() => {
+      const events: string[] = [];
+      Object.assign(window, { compactSwitchEvents: events });
+      for (const kind of [
+        "pointerdown",
+        "pointerup",
+        "click",
+        "focusin",
+        "focusout",
+        "input",
+        "change",
+      ]) {
+        document.addEventListener(
+          kind,
+          (event) => {
+            if (events.length >= 40) return;
+            const input = document.querySelector<HTMLInputElement>(
+              'input[role="switch"]',
+            );
+            const target = event.target as HTMLElement;
+            const category =
+              input && target === input
+                ? "switch"
+                : input && target.closest("label") === input.closest("label")
+                  ? "switch-label"
+                  : target instanceof HTMLInputElement
+                    ? target.type
+                    : target.tagName;
+            events.push(
+              `${kind}:${category}:checked=${input?.checked ?? "absent"}`,
+            );
+          },
+          true,
+        );
+      }
+    });
+    await deadline.fill("2027-01-30");
+    // Click the visible label as a user would; this also ends date editing.
+    await expect(important).not.toBeChecked();
+    try {
+      await page.getByText(label, { exact: true }).click();
+      await expect(important).toBeChecked();
+    } catch (error) {
+      const events = await page.evaluate(
+        () =>
+          (window as unknown as { compactSwitchEvents: string[] })
+            .compactSwitchEvents,
+      );
+      console.info("Compact switch event order:", events.join(" | "));
+      throw error;
+    }
+    await expect(deadline).toHaveValue("2027-01-30");
+    await important.focus();
+    await important.press("Space");
+    await expect(important).not.toBeChecked();
+    await important.press("Space");
+    await expect(important).toBeChecked();
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    const task = page
+      .locator(".tile")
+      .filter({ hasText: "Urgent compact fixture" });
+    await expect(task.getByText(/Letzter Tag/)).toBeVisible();
+    await expect(task.locator("svg.lucide-triangle-alert")).toBeVisible();
+    await page.reload();
+    await button(page, "Aufgabenpool").click();
+    await expect(task.getByText(/Letzter Tag/)).toBeVisible();
+    await task.getByText("Urgent compact fixture", { exact: true }).click();
+    await button(page, "Bearbeiten").click();
+    await expect(important).toBeChecked();
+    await expect(deadline).toHaveValue("2027-01-30");
+  });
+}
