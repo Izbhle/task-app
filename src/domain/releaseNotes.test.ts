@@ -117,4 +117,10 @@ it("describes the copper goal accent in both languages for the combined next ver
   expect(notes.map((note) => note.version)).toEqual(["v0.8.9"]);
   expect(notes[0].changes.en.join(" ")).toContain("copper-orange");
   expect(notes[0].changes.de.join(" ")).toContain("Kupferorange");
+  expect(notes[0].changes.de.join(" ")).toContain(
+    "an beiden Enden vollständig gerundet",
+  );
+  expect(notes[0].changes.en.join(" ")).toContain(
+    "selected tab now has fully rounded ends",
+  );
 });
