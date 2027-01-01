@@ -74,14 +74,19 @@ try {
   const tile = (name) => page.locator(".tile").filter({ hasText: name });
   const toast = (name) => page.getByRole("group", { name, exact: true });
   const scopedWorker = async () => {
-    const registrations = await page.evaluate(async () =>
-      (await navigator.serviceWorker.getRegistrations()).map((registration) => ({
-        scope: registration.scope,
-        script: registration.active?.scriptURL,
-        state: registration.active?.state,
-      })),
-    );
-    assert.deepEqual(registrations, [{ scope: testUrl, script: testUrl + "sw.js", state: "activated" }]);
+    // Registration may be installing/activating again between observations.
+    // Wait for one exact active TEST worker; never allow a foreign scope/script.
+    await page.waitForFunction(async (url) => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      if (registrations.some((registration) =>
+        registration.scope !== url ||
+        [registration.installing, registration.waiting, registration.active]
+          .some((worker) => worker && worker.scriptURL !== url + "sw.js"),
+      )) throw new Error("Unexpected worker scope or script");
+      return registrations.length === 1 &&
+        registrations[0].active?.scriptURL === url + "sw.js" &&
+        registrations[0].active?.state === "activated";
+    }, testUrl, { timeout: 30000, polling: 100 });
   };
   const identity = async () => {
     assert.equal(page.url(), testUrl);
@@ -92,20 +97,16 @@ try {
     assert.equal(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches), true);
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(27, 30, 28)");
   };
-  const capture = async (name) => {
+  const capture = async (name, visible) => {
     await identity();
+    if (visible) await expect(visible).toBeVisible();
     const path = output + "/" + name + ".png";
     await page.screenshot({ path, animations: "disabled" });
     proof.captures.push({ file: name + ".png", sha256: hash(await readFile(path)) });
   };
   await page.goto(testUrl, { waitUntil: "domcontentloaded" });
   // Actual live SW registration must succeed before the first interaction.
-  await page.waitForFunction(async (url) => {
-    const registrations = await navigator.serviceWorker.getRegistrations();
-    return registrations.length === 1 && registrations[0].scope === url &&
-      registrations[0].active?.scriptURL === url + "sw.js" &&
-      registrations[0].active?.state === "activated";
-  }, testUrl, { timeout: 30000 });
+  await scopedWorker();
   const skip = button("Einführung überspringen");
   const board = page.getByRole("heading", { name: "Aktuell", level: 1 });
   await expect(skip.or(board).first()).toBeVisible();
@@ -125,7 +126,7 @@ try {
   await button("Zum Aufgabenpool hinzufügen").click();
   const added = toast("Aufgabe zum Aufgabenpool hinzugefügt");
   await expect(added).toBeVisible();
-  await capture("02-toast");
+  await capture("02-toast", added);
   await expect(added).toBeHidden();
 
   await button("Neue Aufgabe").click();
