@@ -4,7 +4,7 @@ import { skipFirstTour } from "./first-tour";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-async function checkLayout(page: Page) {
+async function checkLayout(page: Page, hasFooter = true) {
   const nav = page.getByRole("navigation");
   const tabs = nav.getByRole("button");
   await expect(tabs).toHaveCount(4);
@@ -40,7 +40,9 @@ async function checkLayout(page: Page) {
     };
   });
   expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewport + 1);
-  expect(geometry.footerBottom!).toBeLessThanOrEqual(geometry.top + 1);
+  if (hasFooter)
+    expect(geometry.footerBottom!).toBeLessThanOrEqual(geometry.top + 1);
+  else expect(geometry.footerBottom).toBeUndefined();
   expect(geometry.height).toBeGreaterThanOrEqual(70);
   expect(geometry.docWidth).toBeLessThanOrEqual(geometry.viewportWidth);
   for (const control of geometry.controls) {
@@ -109,6 +111,40 @@ for (const standalone of [undefined, false, true] as const) {
       await expect(page.locator("main")).toHaveCSS("overflow-y", "auto");
       expect(await checkLayout(page)).toBeCloseTo(71, 0);
     }
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const name of ["Aktuell", "Aufgabenpool", "Archiv", "Vorsätze"]) {
+          const selected = button(page, name);
+          await selected.click();
+          await expect(selected).toHaveAttribute("aria-current", "page");
+          await expect(
+            nav.locator(".MuiBottomNavigationAction-root.Mui-selected"),
+          ).toHaveCount(1);
+          const radius = standalone === true ? "9999px" : "0px";
+          for (const corner of [
+            "border-top-left-radius",
+            "border-top-right-radius",
+            "border-bottom-left-radius",
+            "border-bottom-right-radius",
+          ]) {
+            await expect(selected).toHaveCSS(corner, radius);
+            // Check the actual unselected root rather than its label/icon.
+            await expect(
+              nav
+                .locator(".MuiBottomNavigationAction-root:not(.Mui-selected)")
+                .first(),
+            ).toHaveCSS(
+              corner,
+              standalone === true && width >= 360 ? "20px" : "0px",
+            );
+          }
+          await checkLayout(page, name !== "Archiv");
+        }
+      }
+    }
+    await button(page, "Aktuell").click();
     await expect(button(page, "Aktuell")).toHaveAttribute(
       "aria-current",
       "page",

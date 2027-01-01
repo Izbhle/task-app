@@ -13,9 +13,11 @@ export const releaseNotes: readonly ReleaseNote[] = [
     changes: {
       de: [
         "Vorsätze, ihre Fortschrittsanzeige und zugehörige Aktionen verwenden jetzt ein warmes, dezentes Kupferorange statt Violett.",
+        "In der installierten iOS-App ist auch der ausgewählte Tab an beiden Enden vollständig gerundet.",
       ],
       en: [
         "Goals, their progress and related actions now use restrained warm copper-orange instead of purple.",
+        "In the installed iOS app, the selected tab now has fully rounded ends too.",
       ],
     },
   },

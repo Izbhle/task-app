@@ -74,6 +74,11 @@ html:has(nav.ios-standalone-nav) body,
 html:has(nav.ios-standalone-nav) main {
   overscroll-behavior-y: none;
 }
+/* The active action itself must have height-relative pill ends, including
+   the inner-facing edges and the narrow, non-inset bar fallback. */
+nav.ios-standalone-nav .MuiBottomNavigationAction-root.Mui-selected {
+  border-radius: 9999px;
+}
 @media (min-width: 360px) {
   nav.ios-standalone-nav {
     padding-inline: max(10px, env(safe-area-inset-left))
