@@ -15,6 +15,8 @@ Issue #31, base `8c9c01a424ef666604101e509c55e26ef3235202`. New users had only e
 
 The local repository check passed (58 Vitest tests, 19 release-control/worker tests, strict lint/format and packaged build). The system Chromium wrapper exists but its binary is absent, so local browser tests cannot launch. Keep exact-head Chromium/WebKit CI and independent review mandatory, with no claimed local browser result. Actual iPhone acceptance remains a separate hardware question. No deployment or device result is claimed here.
 
+Independent review of the first PR head found a competing release-notes dialog when an interrupted first installation resumes with an old version preference, and missing keyboard focus restoration after leaving practice. Corrected first-run automatic What's New suppression while preserving version baseline and explicit history, restored first-start completion/skip focus to the real board heading and replay focus to its Settings trigger, and added browser regressions for both along with direct language/badge guards. Initial exact-head CI run 53074266453 passed 58 Vitest, 19 release checks and 84 Chromium/WebKit scenarios (two deployment-only skips); that result does not cover the review corrections. Require the corrected head's new review and CI.
+
 ## Next session
 
 Review the exact feature head and required CI, correct findings on the same branch, then hand the accepted merged revision to the Tester under the approved release workflow.

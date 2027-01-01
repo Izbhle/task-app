@@ -1,6 +1,6 @@
 # Aufgaben und Vorsätze
 
-An iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty real workspace. On first start, an optional interactive tour guides you through the actual app with temporary practice data. Skip or complete it once; replay it in **Einstellungen**. Add a task under **Aufgabenpool**, then choose **Aktuell → Passende Aufgabe finden → Passende Aufgabe automatisch übernehmen**. Leave the places empty to select an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Archiv** shows outcomes. Existing installations are not interrupted by the tour.'"
+An iPhone-first planner that works offline after the first successful load. No account or server-side data. Start with an empty real workspace. On first start, an optional interactive tour guides you through the actual app with temporary practice data. Skip or complete it once; replay it in **Einstellungen**. Add a task under **Aufgabenpool**, then choose **Aktuell → Passende Aufgabe finden → Passende Aufgabe automatisch übernehmen**. Leave the places empty to select an unrestricted task. **Vorsätze** holds daily, weekly and monthly intentions and **Archiv** shows outcomes. Existing installations are not interrupted by the tour.
 
 ## Interface language
 

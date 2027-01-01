@@ -93,6 +93,7 @@ export function TourWelcome({
   return (
     <Dialog
       open
+      disableRestoreFocus
       onClose={(_, reason) => {
         if (reason === "escapeKeyDown") skip();
       }}

@@ -60,6 +60,7 @@ export function App() {
   const [session, setSession] = useState<Practice>();
   const [returnView, setReturnView] = useState<View>(home);
   const [dismissed, dismissWelcome] = useState(false);
+  const [focusAfterTour, setFocusAfterTour] = useState(false);
   const [offline, setOffline] = useState(false);
   const settling = useRef(false);
   const safe = useRef(false);
@@ -67,9 +68,7 @@ export function App() {
     data && onboarding === "pending" && !dismissed && !session,
   );
   // A resumed pending first launch is still a new installation for What's New.
-  const whatsNew = useWhatsNew(
-    onboarding === "pending" ? false : existingWorkspace,
-  );
+  const whatsNew = useWhatsNew(existingWorkspace, onboarding === "pending");
   useEffect(() => {
     if (import.meta.env.DEV) return;
     return registerScopedWorker(
@@ -109,6 +108,7 @@ export function App() {
       setError("saveFailed");
     } finally {
       dismissWelcome(true);
+      setFocusAfterTour(true);
       setSession(undefined);
       settling.current = false;
       release();
@@ -130,6 +130,7 @@ export function App() {
         safe={safe}
         offline={offline}
         welcome={welcome}
+        restoreFocus={focusAfterTour}
         whatsNew={whatsNew}
         startPractice={startPractice}
       />
@@ -174,6 +175,7 @@ function Planner({
   safe,
   offline,
   welcome = false,
+  restoreFocus = false,
   whatsNew,
   startPractice,
   finishPractice,
@@ -183,6 +185,7 @@ function Planner({
   safe: RefObject<boolean>;
   offline: boolean;
   welcome?: boolean;
+  restoreFocus?: boolean;
   whatsNew?: ReturnType<typeof useWhatsNew>;
   startPractice?: (view: View) => void;
   finishPractice?: (status: "completed" | "skipped") => Promise<void>;
@@ -211,6 +214,26 @@ function Planner({
   const [places, setPlaces] = useState<string[]>([]);
   const [showWarnings, warn] = useState(false);
   const scroller = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const replayButton = useRef<HTMLButtonElement>(null);
+  const focusRestored = useRef(false);
+  useEffect(() => {
+    if (
+      !restoreFocus ||
+      focusRestored.current ||
+      practice ||
+      welcome ||
+      !data ||
+      error ||
+      whatsNew?.notes
+    )
+      return;
+    focusRestored.current = true;
+    (settings
+      ? (replayButton.current ?? heading.current)
+      : heading.current
+    )?.focus();
+  }, [restoreFocus, practice, welcome, data, error, whatsNew?.notes, settings]);
   useLayoutEffect(() => {
     safe.current = Boolean(
       !practice &&
@@ -339,7 +362,7 @@ function Planner({
               {text.tourPractice}
             </Typography>
           )}
-          <Typography variant="h1">
+          <Typography variant="h1" ref={heading} tabIndex={-1}>
             {settings ? text.settings : text.board[board]}
           </Typography>
         </Box>
@@ -374,6 +397,7 @@ function Planner({
               <Settings
                 {...props}
                 practice={practice}
+                replayFocusRef={replayButton}
                 replayTour={
                   startPractice
                     ? () => startPractice({ board, settings: true })

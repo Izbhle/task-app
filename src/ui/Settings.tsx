@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   Alert,
   Button,
@@ -38,6 +44,7 @@ type Props = {
   showWhatsNew?: () => void;
   practice?: boolean;
   replayTour?: () => void;
+  replayFocusRef?: RefObject<HTMLButtonElement | null>;
 };
 const order = [1, 2, 3, 4, 5, 6, 0] as const;
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -499,7 +506,11 @@ export function Settings(props: Props) {
           {text.appVersion(environment.version || text.developmentBuild)}
         </Typography>
         {props.replayTour && (
-          <Button onClick={props.replayTour} sx={{ justifyContent: "start" }}>
+          <Button
+            ref={props.replayFocusRef}
+            onClick={props.replayTour}
+            sx={{ justifyContent: "start" }}
+          >
             {text.tourReplay}
           </Button>
         )}

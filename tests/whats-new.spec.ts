@@ -103,3 +103,35 @@ test("upgrade acknowledgement is independent for test and production, and no-not
     .toBe("v0.6.2");
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test("a resumed pending onboarding establishes the latest baseline without a competing What's New dialog", async ({
+  page,
+}) => {
+  await runningVersion(page, "v0.7.5");
+  await page.goto("./");
+  await expect(dialog(page)).toHaveAccessibleName("Willkommen!");
+  await expect
+    .poll(() => page.evaluate((k) => localStorage.getItem(k), key))
+    .toBe("v0.7.5");
+  await page.getByRole("button", { name: "Einführung starten" }).click();
+  await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+    "data-tour-step",
+    "pool",
+  );
+  // The actual new installation's pending marker must survive a version change,
+  // even when a valid old What's New preference already exists.
+  await page.unrouteAll();
+  await runningVersion(page, "v0.8.0");
+  await page.reload();
+  await expect(dialog(page)).toHaveCount(1);
+  await expect(dialog(page)).toHaveAccessibleName("Willkommen!");
+  await expect
+    .poll(() => page.evaluate((k) => localStorage.getItem(k), key))
+    .toBe("v0.8.0");
+  await page.getByRole("button", { name: "Einführung überspringen" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("button", { name: "Was ist neu?" }).click();
+  await expect(dialog(page)).toHaveAccessibleName("Was ist neu in v0.8.0?");
+  await expect(dialog(page)).toContainText("Eine interaktive Einführung");
+});

@@ -116,6 +116,36 @@ for (const language of ["de", "en"] as const) {
   }) => {
     test.setTimeout(60000);
     const t = labels[language];
+    // Provide the real capability in either browser so practice's suppression,
+    // rather than browser support, is the reason badge controls are disabled.
+    await context.addInitScript(() => {
+      const badgeCalls: string[] = [];
+      Object.defineProperty(globalThis, "__tourBadgeCalls", {
+        value: badgeCalls,
+      });
+      Object.defineProperty(navigator, "setAppBadge", {
+        configurable: true,
+        value: async () => {
+          badgeCalls.push("set");
+        },
+      });
+      Object.defineProperty(navigator, "clearAppBadge", {
+        configurable: true,
+        value: async () => {
+          badgeCalls.push("clear");
+        },
+      });
+    });
+    const badgeCalls = () =>
+      page.evaluate(() =>
+        (
+          globalThis as typeof globalThis & {
+            __tourBadgeCalls: string[];
+          }
+        ).__tourBadgeCalls.slice(),
+      );
+    const languagePreference = () =>
+      page.evaluate(() => localStorage.getItem("izbhle-task-app.language"));
     if (language === "de") {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.emulateMedia({ colorScheme: "dark" });
@@ -154,6 +184,8 @@ for (const language of ["de", "en"] as const) {
     const next = () => button(page, t.next).click();
 
     await chapter("pool", t.pool);
+    const beforeBadges = await badgeCalls();
+    const beforeLanguage = await languagePreference();
     await button(page, t.newTask).click();
     await page.getByLabel(t.title, { exact: true }).fill("Transient task");
     await button(page, t.plan).click();
@@ -230,13 +262,26 @@ for (const language of ["de", "en"] as const) {
     await chapter("settings", t.settings);
     await expect(button(page, t.export)).toBeDisabled();
     await expect(page.locator('input[type="file"]')).toBeDisabled();
+    const languageField = page.getByRole("combobox", {
+      name: language === "de" ? "Sprache" : "Language",
+    });
+    const badgeField = page.getByRole("switch", {
+      name:
+        language === "de"
+          ? "Kritische Aufgaben am App-Symbol anzeigen"
+          : "Show critical tasks on the app icon",
+    });
+    await expect(languageField).toBeDisabled();
+    await expect(badgeField).toBeDisabled();
+    expect(await badgeCalls()).toEqual(beforeBadges);
+    expect(await languagePreference()).toBe(beforeLanguage);
     // Work in practice never touches data in the actual persisted workspace.
     expect(await row(page)).toEqual(before);
     await button(page, t.finish).click();
     await expect(page.locator("[data-tour-step]")).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: t.now, level: 1 }),
-    ).toBeVisible();
+    ).toBeFocused();
     const after = await row(page);
     expect(after).toEqual({ ...before, onboarding: "completed" });
     await expect(page.getByText(t.picked, { exact: true })).toHaveCount(0);
@@ -249,6 +294,10 @@ for (const language of ["de", "en"] as const) {
       page.getByText("Transient place", { exact: true }),
     ).toHaveCount(0);
     await expect(button(page, t.export)).toBeEnabled();
+    await expect(languageField).toBeEnabled();
+    await expect(badgeField).toBeEnabled();
+    expect(await badgeCalls()).toEqual(beforeBadges);
+    expect(await languagePreference()).toBe(beforeLanguage);
 
     // Replay works offline and a discard from an open practice editor returns
     // to the real Settings/previous board, without downgrading completion.
@@ -266,11 +315,14 @@ for (const language of ["de", "en"] as const) {
     await expect(
       page.getByRole("heading", { name: t.settings, level: 1 }),
     ).toBeVisible();
+    await expect(button(page, t.replay)).toBeFocused();
     await button(page, t.backToBoard).click();
     await expect(
       page.getByRole("heading", { name: t.pool, level: 1 }),
     ).toBeVisible();
     expect(await row(page)).toEqual(after);
+    expect(await badgeCalls()).toEqual(beforeBadges);
+    expect(await languagePreference()).toBe(beforeLanguage);
     await page.reload();
     await expect(
       page.getByRole("heading", { name: t.now, level: 1 }),
@@ -295,7 +347,7 @@ test("interrupted or skipped first tour is independent of the other environment;
   await button(page, "Einführung überspringen").click();
   await expect(
     page.getByRole("heading", { name: "Aktuell", level: 1 }),
-  ).toBeVisible();
+  ).toBeFocused();
   expect((await row(page)).onboarding).toBe("skipped");
 
   const candidate = await context.newPage();
