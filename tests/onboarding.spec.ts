@@ -218,11 +218,11 @@ for (const language of ["de", "en"] as const) {
       await expect(target).toHaveCSS("outline-style", "solid");
       await expect(target).toHaveCSS(
         "outline-color",
-        language === "de" ? "rgb(131, 227, 197)" : "rgb(6, 100, 80)",
+        language === "de" ? "rgb(164, 200, 185)" : "rgb(6, 100, 80)",
       );
       await expect(target).toHaveCSS(
         "background-color",
-        language === "de" ? "rgb(27, 64, 55)" : "rgb(224, 242, 233)",
+        language === "de" ? "rgb(48, 61, 53)" : "rgb(232, 239, 234)",
       );
       await expect(coach.locator("#tour-step-heading")).toContainText(label);
       return target;

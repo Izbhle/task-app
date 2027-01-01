@@ -138,7 +138,7 @@ for (const scheme of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 320, height: 640 });
-    const paper = scheme === "dark" ? "rgb(26, 48, 43)" : "rgb(255, 255, 255)";
+    const paper = scheme === "dark" ? "rgb(38, 42, 39)" : "rgb(255, 255, 255)";
     const fewer = button(page, "Eine Einheit weniger");
     const more = button(page, "Eine Einheit mehr");
     const css = (locator: Locator, property: string) =>

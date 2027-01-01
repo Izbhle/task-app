@@ -47,9 +47,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(first.getByRole("status")).toBeVisible();
     await expect(second.getByRole("status")).toBeVisible();
     const background =
-      colorScheme === "dark" ? "rgb(26, 48, 43)" : "rgb(255, 255, 255)";
+      colorScheme === "dark" ? "rgb(38, 42, 39)" : "rgb(255, 255, 255)";
     const foreground =
-      colorScheme === "dark" ? "rgb(239, 250, 245)" : "rgb(20, 55, 46)";
+      colorScheme === "dark" ? "rgb(240, 242, 239)" : "rgb(37, 43, 41)";
     for (const row of [first, second]) {
       await expect(row).toHaveCSS("background-color", background);
       await expect(row.getByRole("status")).toHaveCSS("color", foreground);

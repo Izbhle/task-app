@@ -44,3 +44,28 @@ for (const mode of ["light", "dark"] as const) {
     });
   });
 }
+
+for (const mode of ["light", "dark"] as const) {
+  it(`${mode} keeps contained action text, ordinary outlines and TEST identity legible`, () => {
+    const c = appColors[mode];
+    const { palette } = createAppTheme(mode);
+    for (const accent of [palette.primary, palette.secondary]) {
+      expect(
+        getContrastRatio(accent.contrastText, accent.main),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const surface of [c.paper, c.canvas, c.goalSurface, c.actionSurface]) {
+      expect(getContrastRatio(c.fieldBorder, surface)).toBeGreaterThanOrEqual(
+        3,
+      );
+      expect(getContrastRatio(c.testAccent, surface)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+    for (const surface of [c.illustrationBack, c.illustrationFront]) {
+      expect(getContrastRatio(c.muted, surface)).toBeGreaterThanOrEqual(3);
+    }
+    expect(palette.action.active).toBe(c.muted);
+    expect(palette.divider).toBe(c.componentDivider);
+  });
+}

@@ -143,7 +143,7 @@ export function Tile({
           component="span"
           display="flex"
           color={
-            purple ? "secondary.main" : urgent ? "error.main" : "primary.main"
+            purple ? "secondary.main" : urgent ? "error.main" : "text.secondary"
           }
         >
           {icon}

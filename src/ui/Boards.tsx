@@ -65,7 +65,7 @@ function Empty({ board }: { board: Board }) {
         className="illustration"
         aria-hidden
         sx={{
-          color: "primary.main",
+          color: "text.secondary",
         }}
       >
         <span className="slip" />

@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.8.4",
+    changes: {
+      de: [
+        "Ein ruhigeres Farbschema mit neutralen Flächen und gezielten Akzenten macht Aufgaben, Vorsätze und Eingaben im hellen und dunklen Design übersichtlicher.",
+      ],
+      en: [
+        "A quieter light and dark palette uses neutral surfaces and purposeful accents to make tasks, goals and forms easier to distinguish.",
+      ],
+    },
+  },
+  {
     version: "v0.8.3",
     changes: {
       de: [
