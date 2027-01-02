@@ -12,10 +12,13 @@ async function prepareMatches(page: Page, count = 1) {
       .getByLabel("Titel", { exact: true })
       .fill("Matching fixture " + n);
     await button(page, "Zum Aufgabenpool hinzufügen").click();
-    await page
-      .getByRole("group", { name: "Aufgabe zum Aufgabenpool hinzugefügt" })
-      .getByRole("button", { name: "Schließen" })
-      .click();
+    const planned = page.getByRole("group", {
+      name: "Aufgabe zum Aufgabenpool hinzugefügt",
+    });
+    await planned.getByRole("button", { name: "Schließen" }).click();
+    // Closing starts the real Fade exit; the disabled old row remains until
+    // onExited. Start the next fixture only once that row is actually gone.
+    await expect(planned).toHaveCount(0);
   }
   await button(page, "Aktuell").click();
 }

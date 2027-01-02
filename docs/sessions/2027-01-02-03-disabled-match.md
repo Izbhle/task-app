@@ -13,3 +13,5 @@ Issue #68, exact `090928100f340be388d7e3113b5c5442581c904c`, actual v0.8.9. Owne
 ## Next session
 
 Independent review, both CI, Developer exact merge and Closer cumulative hold with #69. No isolated release or owner testing wait.
+
+CI attempt1 cancelled near the 20-minute job limit after Ubuntu mirror package fetch took 16m42; actual browser installation succeeded. One authorized exact ordinary job retry completed 120 passes/2 expected skips/4 failures. Three new notification fixture failures were old planned rows still exiting (disabled but present); await actual onExited removal, without changing production or timing assertions. Fourth was the prior T19 visible urgency-label activation symptom in WebKit. Keep literal pointer activation and checked/persistence assertions; explicitly verify date blur/label viewport and capture bounded synthetic event types/checked state if it recurs. No claimed root cause or disabled checks; fresh exact CI required.

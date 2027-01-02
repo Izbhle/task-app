@@ -110,11 +110,66 @@ test("T19 theme switches keep MUI and CSS color roles in sync", async ({
   const important = page.getByRole("switch", {
     name: "Wichtig · Vorrang ab 48 Stunden vorher",
   });
+  await expect(deadline).not.toBeFocused();
   await expect(important).not.toBeChecked();
-  await page
-    .getByText("Wichtig · Vorrang ab 48 Stunden vorher", { exact: true })
-    .click();
-  await expect(important).toBeChecked();
+  const importantLabel = page.getByText(
+    "Wichtig · Vorrang ab 48 Stunden vorher",
+    { exact: true },
+  );
+  await importantLabel.scrollIntoViewIfNeeded();
+  await expect(importantLabel).toBeInViewport();
+  // A real associated-label pointer activation must still work. Record only
+  // synthetic fixture event types/checked state on failure to distinguish
+  // browser hit/label forwarding from controlled-state rollback.
+  await important.evaluate((element: HTMLInputElement) => {
+    const trace: {
+      type: string;
+      tag: string;
+      checked: boolean;
+      prevented: boolean;
+    }[] = [];
+    Object.defineProperty(element, "__activationTrace", { value: trace });
+    const label = element.closest("label");
+    if (!label) throw new Error("Missing associated switch label");
+    for (const type of [
+      "pointerdown",
+      "mousedown",
+      "pointerup",
+      "mouseup",
+      "click",
+      "input",
+      "change",
+    ]) {
+      label.addEventListener(
+        type,
+        (event) => {
+          if (trace.length < 24)
+            trace.push({
+              type,
+              tag: (event.target as Element).tagName,
+              checked: element.checked,
+              prevented: event.defaultPrevented,
+            });
+        },
+        true,
+      );
+    }
+  });
+  await importantLabel.click();
+  try {
+    await expect(important).toBeChecked();
+  } catch (error) {
+    const trace = await important.evaluate(
+      (element) =>
+        (element as HTMLInputElement & { __activationTrace: unknown })
+          .__activationTrace,
+    );
+    throw new Error(
+      "Visible switch activation failed; synthetic event trace: " +
+        JSON.stringify(trace),
+      { cause: error },
+    );
+  }
   await button(page, "Zum Aufgabenpool hinzufügen").click();
   const ordinary = page.locator(".tile").filter({ hasText: "Ordinary task" });
   const urgent = page.locator(".tile").filter({ hasText: "Urgent task" });

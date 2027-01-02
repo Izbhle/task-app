@@ -290,10 +290,13 @@ test("T18 newer informational toast does not remove a pending undo update guard"
       .getByLabel("Titel", { exact: true })
       .fill("Update match fixture");
     await button(page, "Zum Aufgabenpool hinzufügen").click();
-    await page
-      .getByRole("group", { name: "Aufgabe zum Aufgabenpool hinzugefügt" })
-      .getByRole("button", { name: "Schließen" })
-      .click();
+    const planned = page.getByRole("group", {
+      name: "Aufgabe zum Aufgabenpool hinzugefügt",
+    });
+    await planned.getByRole("button", { name: "Schließen" }).click();
+    // Closing starts the real Fade exit; the disabled old row remains until
+    // onExited. Start the next fixture only once that row is actually gone.
+    await expect(planned).toHaveCount(0);
     await button(page, "Einstellungen").click();
     await page
       .getByRole("switch", { name: "Rückgängig ohne Zeitlimit" })
