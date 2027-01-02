@@ -13,9 +13,11 @@ export const releaseNotes: readonly ReleaseNote[] = [
     changes: {
       de: [
         "Die Aufgabensuche zeigt direkt auf der inaktiven Schaltfläche, wenn keine passende Aufgabe verfügbar ist.",
+        "Die Einführung führt dich mit kurzen Hinweisen und hervorgehobenen echten Eingaben durch Vorsätze, Aufgaben, Orte, Zeitfenster und Archiv.",
       ],
       en: [
         "The matching-task action is disabled and tells you when no task is available.",
+        "The tour now guides you through goals, tasks, places, time windows and Archive using short cues and highlighted real controls.",
       ],
     },
   },

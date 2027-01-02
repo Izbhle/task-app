@@ -1,0 +1,15 @@
+# 2027-01-02 · 04 · Granular practice
+
+## Starting point
+
+Issue #69, exact `37919d81975e7e4549b560cfc13ebf246d9a04b9`. Owner wants goals first, tasks with contextual place/time Settings, Archive last, progress bar, real highlighted actions rather than generic Next, text explains why.
+
+## What changed
+
+- Stable granular action IDs coordinate actual navigation, valid field changes and successful saves. Actual goal title/repeat/default target/count, unit progress, place and time-window settings, task title/details/linked place/window, named matching and completion/archive. No alternate mock UI or auto-mutation. Clean ephemeral daytime workspace (actual selected window remains eligible at default 8–17); forward only on expected action, track actual goal/task/place/window IDs. Cancel resets uncommitted draft segment, restart clean practice and exit discard, unexpected navigation highlights route back. Single Finish at final; accessible progress bar and short why cues in visible board/modal, real field/control outline and finite pulse with reduced-motion fallback. No persisted demo, real setting/file/badge/environment/schema changes.
+- Independent context-free DE/EN cue tests understood real purpose, noted target versus progress count, location tracking ambiguity and destination implied; clarified target units, user-defined places without tracking, named action moves to Now; final exit/restart hidden on Finish. Full actual DE/EN narrow/themes practice and isolation, actual update guard, first launch/replay/legacy, pulse and existing navigation/notification regression. Shared DE/EN v0.9.0 note.
+- Local check; exact both browser engines and Security required before merge. No native device-only claim.
+
+## Next session
+
+Independent exact review and both CI, Developer exact merge and Closer final cumulative #68/#69 v0.9.0 selected TEST, actual journey and disabled choice acceptance. No isolated release or unrelated gate.

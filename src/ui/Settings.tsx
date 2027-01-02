@@ -1,3 +1,4 @@
+import { useTour, tourMark } from "./Onboarding";
 import {
   useEffect,
   useRef,
@@ -92,6 +93,7 @@ function EditContext({
 }: Props & { edit: Edit; close: () => void }) {
   const save = useFormSave(currentSave);
   const { text } = useLocale();
+  const tour = useTour();
   const { item, profile } = edit;
   const kind = profile ? "profiles" : "places";
   const [draft, set] = useState<Profile>(() => ({
@@ -150,7 +152,11 @@ function EditContext({
           : "placeSaved",
       deleting || !!lost,
     );
-    if (ok) close();
+    if (ok) {
+      if (!deleting && !item && (!profile || !allDay))
+        tour?.act(profile ? "windowEdit" : "placeEdit", draft.id);
+      close();
+    }
     return ok;
   }
   return (
@@ -167,6 +173,11 @@ function EditContext({
       close={close}
       actions={
         <Button
+          {...tourMark(
+            tour,
+            profile ? "windowEdit" : "placeEdit",
+            Boolean(draft.name.trim()) && (!profile || !allDay),
+          )}
           variant="contained"
           disabled={!draft.name.trim() || invalid || (!!lost && !confirmed)}
           onClick={() => commit(update)}
@@ -176,6 +187,11 @@ function EditContext({
       }
     >
       <TextField
+        {...tourMark(
+          tour,
+          profile ? "windowEdit" : "placeEdit",
+          !draft.name.trim(),
+        )}
         autoFocus
         label={text.name}
         value={draft.name}
@@ -210,6 +226,11 @@ function EditContext({
             ))}
           </Stack>
           <FormControlLabel
+            {...tourMark(
+              tour,
+              "windowEdit",
+              Boolean(draft.name.trim()) && allDay,
+            )}
             label={text.allDay}
             control={
               <Switch
@@ -466,6 +487,7 @@ function Backup({ data, save, reset, practice }: Props) {
 }
 export function Settings(props: Props) {
   const { environment } = useEnvironment();
+  const tour = useTour();
   const { data, save } = props;
   const locale = useLocale();
   const { text, language, setLanguage } = locale;
@@ -561,8 +583,12 @@ export function Settings(props: Props) {
             </ButtonBase>
           ))}
           <Button
+            {...tourMark(tour, profile ? "windowNew" : "placeNew")}
             sx={{ width: "100%", justifyContent: "start", p: 2 }}
-            onClick={() => setEdit({ profile })}
+            onClick={() => {
+              tour?.act(profile ? "windowNew" : "placeNew");
+              setEdit({ profile });
+            }}
           >
             + {profile ? text.addProfile : text.addPlace}
           </Button>
@@ -631,7 +657,15 @@ export function Settings(props: Props) {
       </Group>
       <Backup {...props} />
       {edit && (
-        <EditContext {...props} edit={edit} close={() => setEdit(undefined)} />
+        <EditContext
+          {...props}
+          edit={edit}
+          close={() => {
+            tour?.reset(["placeEdit"], "placeNew");
+            tour?.reset(["windowEdit"], "windowNew");
+            setEdit(undefined);
+          }}
+        />
       )}
     </Stack>
   );

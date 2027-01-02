@@ -8,7 +8,7 @@ On iPhone, open the app in Safari, use **Teilen → Zum Home-Bildschirm** (Share
 
 The planner starts in German. Choose **Einstellungen → Sprache → English** to switch, or **Settings → Language → Deutsch** to switch back. Both languages work offline. The choice is saved on this browser or installation. Tasks, goals, notes and your other planner data keep their original wording.
 
-The optional interactive introduction uses disposable practice examples, not your actual planner data. Follow the highlighted tab or Settings gear when a step changes screens; it gently pulses unless reduced motion is enabled. Choose Back to review a step, or finish to discard practice and return to the view where you started. You can skip the introduction or replay it from **Einstellungen → Einführung wiederholen**. Existing users are not interrupted by the tour.
+The optional interactive introduction uses a disposable practice workspace, not your actual planner data. Follow the highlighted real control, starting with goals, then tasks and their places/time windows, and finally Archive. Brief cues explain why and the progress bar tracks completed actions; the outline gently pulses unless reduced motion is enabled. Cancel an editor to retry its step, restart or exit practice at any time, or finish to discard practice and return to the starting view. You can skip the introduction or replay it from **Einstellungen → Einführung wiederholen**. Existing users are not interrupted by the tour.
 
 ## Everyday use
 

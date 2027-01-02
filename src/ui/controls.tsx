@@ -21,7 +21,7 @@ import {
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useLocale } from "../i18n/LanguageProvider";
 import type { Place } from "../domain/model";
-import { useTour } from "./Onboarding";
+import { useTour, tourMark, TourCue, type TourAction } from "./Onboarding";
 
 type PickerProps = {
   label: string;
@@ -30,6 +30,7 @@ type PickerProps = {
   value: string[];
   change: (ids: string[]) => void;
   focus?: boolean;
+  guideAction?: TourAction;
 };
 export function Picker({
   label,
@@ -38,11 +39,16 @@ export function Picker({
   value,
   change,
   focus,
+  guideAction,
 }: PickerProps) {
   const id = useId();
   const { text } = useLocale();
+  const tour = useTour();
   return (
-    <FormControl fullWidth>
+    <FormControl
+      fullWidth
+      {...(guideAction ? tourMark(tour, guideAction) : {})}
+    >
       <InputLabel shrink id={id}>
         {label}
       </InputLabel>
@@ -105,6 +111,8 @@ type TileProps = {
   goalTone?: boolean;
   urgent?: boolean;
   children: ReactNode;
+  guideAction?: TourAction;
+  guideApplies?: boolean;
 };
 export function Tile({
   id,
@@ -114,7 +122,10 @@ export function Tile({
   goalTone,
   urgent,
   children,
+  guideAction,
+  guideApplies,
 }: TileProps) {
+  const tour = useTour();
   const color = urgent
     ? "error.main"
     : goalTone
@@ -123,6 +134,9 @@ export function Tile({
   return (
     <Accordion
       className="tile"
+      onChange={(_, expanded) => {
+        if (expanded && guideAction && guideApplies) tour?.act(guideAction);
+      }}
       sx={{
         "&.MuiAccordion-root": {
           borderRadius: "18px",
@@ -135,6 +149,7 @@ export function Tile({
       }}
     >
       <AccordionSummary
+        {...(guideAction ? tourMark(tour, guideAction, guideApplies) : {})}
         id={"tile-" + id}
         aria-controls={"details-" + id}
         expandIcon={<ChevronDown size={18} />}
@@ -197,11 +212,7 @@ export function Modal({
       <DialogTitle id={id}>{title}</DialogTitle>
       <DialogContent>
         <Stack gap={2} pt={1}>
-          {tour && (
-            <Typography variant="body2" color="text.secondary">
-              {text.tourDialogHint}
-            </Typography>
-          )}
+          {tour && <TourCue tour={tour} />}
           {children}
         </Stack>
       </DialogContent>

@@ -1,3 +1,4 @@
+import { useTour, tourMark, type TourAction } from "./Onboarding";
 import { useLocale } from "../i18n/LanguageProvider";
 import { useId } from "react";
 import { Box, IconButton, Select, Stack, Typography } from "@mui/material";
@@ -10,6 +11,7 @@ type PickerProps = {
   minimum: number;
   maximum: number;
   onChange: (value: number) => void;
+  guideAction?: TourAction;
 };
 
 export function UnitPicker({
@@ -19,9 +21,11 @@ export function UnitPicker({
   minimum,
   maximum,
   onChange,
+  guideAction,
 }: PickerProps) {
   const id = useId();
   const { text } = useLocale();
+  const tour = useTour();
   return (
     <Stack gap={0.75}>
       <Typography
@@ -33,7 +37,12 @@ export function UnitPicker({
       >
         {label}
       </Typography>
-      <Stack direction="row" alignItems="center" gap={0.5}>
+      <Stack
+        {...(guideAction ? tourMark(tour, guideAction) : {})}
+        direction="row"
+        alignItems="center"
+        gap={0.5}
+      >
         <IconButton
           aria-label={text.oneUnitLess}
           disabled={value <= minimum}
