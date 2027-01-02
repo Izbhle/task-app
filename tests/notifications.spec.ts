@@ -167,21 +167,72 @@ test("T07 informational toasts coexist and expire from their own arrival", async
   // Control the entire inter-arrival interval, including the second actual
   // dialog interaction; CI wall time must not consume the toast lifetime.
   await page.clock.pauseAt(new Date("2027-01-30T12:05:00+01:00"));
+  // This case is specifically unpaused expiry. A mouse click can leave
+  // the pointer over a newly revealed toast and MUI then resumes at half
+  // the duration. Keep the pointer outside the board and use real keyboard
+  // activation for both matching dialogs (pointer cases are covered above).
+  await page.mouse.move(0, 0);
+  const matchByKeyboard = async (n: number) => {
+    await button(page, "Passende Aufgabe finden").press("Enter");
+    await button(page, `„Matching fixture ${n}“ übernehmen`).press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await page.evaluate(() => {
+    const trace: string[] = [];
+    Object.assign(window, { toastTimerEvents: trace });
+    for (const kind of ["mouseenter", "mouseleave", "focusin", "focusout"]) {
+      document.addEventListener(
+        kind,
+        (event) => {
+          if (
+            trace.length < 24 &&
+            event.target instanceof Element &&
+            event.target.closest(".MuiSnackbar-root")
+          )
+            trace.push(kind + ":toast");
+        },
+        true,
+      );
+    }
+    for (const kind of ["focus", "blur"])
+      window.addEventListener(kind, (event) => {
+        if (event.target === window && trace.length < 24)
+          trace.push(kind + ":window");
+      });
+  });
   const region = page.getByRole("region", { name: "Meldungen" });
   const messages = region.getByRole("group", {
     name: "Aufgabe zu „Aktuell“ hinzugefügt",
   });
-  await acceptMatch(page, 1);
+  await matchByKeyboard(1);
   await expect(messages).toHaveCount(1);
-  await page.mouse.move(0, 0);
   await page.clock.runFor(1500);
-  await acceptMatch(page, 2);
+  await matchByKeyboard(2);
   await expect(messages).toHaveCount(2);
-  await page.mouse.move(0, 0);
-  await page.clock.runFor(1800);
-  await expect(messages).toHaveCount(1);
-  await page.clock.runFor(1800);
-  await expect(region).toHaveCount(0);
+  try {
+    // Split each original 1800ms advance at its expiry/exit boundary so
+    // React can commit the Fade exit before its timer advances. The total
+    // controlled intervals and coexistence assertions stay identical.
+    await page.clock.runFor(1600);
+    await page.clock.runFor(200);
+    await expect(messages).toHaveCount(1);
+    await expect(
+      messages.getByRole("button", { name: "Schließen" }),
+    ).toBeEnabled();
+    await page.clock.runFor(1400);
+    await page.clock.runFor(400);
+    await expect(region).toHaveCount(0);
+  } catch (error) {
+    const trace = await page.evaluate(
+      () =>
+        (window as unknown as { toastTimerEvents: string[] }).toastTimerEvents,
+    );
+    throw new Error(
+      "Unpaused toast expiry fixture interaction trace: " +
+        JSON.stringify(trace),
+      { cause: error },
+    );
+  }
 });
 
 test("T16 older undo toast expires independently while the newer one stays actionable", async ({
