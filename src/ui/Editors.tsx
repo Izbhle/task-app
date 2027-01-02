@@ -539,10 +539,10 @@ export function GoalEditor({
               aria-label={text.repeat}
               value={frequency}
               onChange={(_, value) => {
-                if (value) {
-                  choose(value);
-                  tour?.act("goalRepeat");
-                }
+                // Selecting the already-active repeat is a valid explicit
+                // choice (exclusive ToggleButtonGroup reports null).
+                if (value) choose(value);
+                tour?.act("goalRepeat");
               }}
               sx={{
                 "& button": {

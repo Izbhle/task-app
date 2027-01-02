@@ -41,8 +41,8 @@ const labels = {
     replay: "Einführung wiederholen",
     progress: "Fortschritt der Einführung",
     title: "Titel",
-    daily: "Täglich",
-    target: "Tagesziel als Standard",
+    daily: "Wöchentlich",
+    target: "Wochenziel als Standard",
     count: "Standardziel (Anzahl)",
     newGoal: "Neuer Vorsatz",
     unit: "Einheit abgeschlossen",
@@ -54,6 +54,7 @@ const labels = {
     addWindow: "+ Zeitfenster hinzufügen",
     name: "Name",
     allDay: "Ganztägig",
+    startTime: "Beginn",
     task: "Neue Aufgabe",
     more: "Weitere Optionen",
     plan: "Zum Aufgabenpool hinzufügen",
@@ -94,6 +95,7 @@ const labels = {
     addWindow: "+ Add time window",
     name: "Name",
     allDay: "All day",
+    startTime: "Start",
     task: "New task",
     more: "More options",
     plan: "Add to task pool",
@@ -233,6 +235,23 @@ for (const language of ["de", "en"] as const) {
     await expect(
       page.getByRole("switch", { name: t.allDay }),
     ).not.toBeChecked();
+    const starts = page.getByLabel(t.startTime, { exact: true });
+    await starts.fill("13:00");
+    await starts.blur();
+    await expect(button(page, t.save)).toBeDisabled();
+    await expect(page.locator("[data-tour-step]")).toHaveAttribute(
+      "data-tour-step",
+      "windowEdit",
+    );
+    await expect(
+      page.getByText(
+        language === "de"
+          ? /Die Übung spielt heute um 12 Uhr/
+          : /Practice takes place today at noon/,
+      ),
+    ).toBeVisible();
+    await starts.fill("08:00");
+    await starts.blur();
     await click("windowEdit", t.save);
     await click("poolReturn", t.back);
     await click("taskNew", t.task);

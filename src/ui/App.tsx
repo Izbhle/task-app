@@ -248,6 +248,10 @@ function Planner({
             void finishPractice?.("completed");
             return;
           }
+          if (action === "drawAccept" && id !== ids.task) {
+            moveStep("drawOpen");
+            return;
+          }
           const kind =
             action === "goalSave"
               ? "goal"
@@ -255,7 +259,7 @@ function Planner({
                 ? "place"
                 : action === "windowEdit"
                   ? "window"
-                  : action === "taskSave" || action === "drawAccept"
+                  : action === "taskSave"
                     ? "task"
                     : undefined;
           if (kind && id) setIds((prev) => ({ ...prev, [kind]: id }));
@@ -458,6 +462,10 @@ function Planner({
       ? previewDraw(data, selectedPlaces, now)
       : undefined;
   const previewKey = preview ? JSON.stringify(preview.candidate) : undefined;
+  useEffect(() => {
+    if (practice && stepRef.current === "drawAccept" && previewKey === "null")
+      moveStep("drawPlaces");
+  }, [practice, previewKey]);
   useEffect(() => {
     if (
       previousPreview.current !== undefined &&
@@ -854,7 +862,11 @@ function Planner({
               value={selectedPlaces}
               change={(next) => {
                 setPlaces(next);
-                if (ids.place && next.includes(ids.place))
+                if (
+                  ids.place &&
+                  next.includes(ids.place) &&
+                  previewDraw(data, next, now).candidate
+                )
                   tour?.act("drawPlaces");
                 setDrawChanged(false);
               }}
@@ -862,6 +874,12 @@ function Planner({
             <Typography variant="body2" color="text.secondary">
               {text.drawNoPlaces}
             </Typography>
+            {tour?.step === "drawAccept" &&
+              preview.candidate?.id !== ids.task && (
+                <Typography role="status" variant="body2">
+                  {text.tourEarlierMatch}
+                </Typography>
+              )}
             {drawChanged && preview.candidate && (
               <Alert severity="info">{text.drawChanged}</Alert>
             )}

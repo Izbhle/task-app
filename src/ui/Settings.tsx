@@ -113,6 +113,13 @@ function EditContext({
     (!draft.days.length ||
       draft.start >= draft.end ||
       !Number.isFinite(draft.start + draft.end));
+  const guidedWindow = profile && !item && tour?.step === "windowEdit";
+  const practiceDay = new Date(now).getDay();
+  const practiceMinute = minutes(time(now));
+  const dayFits = draft.days.includes(practiceDay);
+  const startFits = draft.start <= practiceMinute;
+  const endFits = draft.end > practiceMinute;
+  const practiceFits = !invalid && !allDay && dayFits && startFits && endFits;
   const update: Change = (s) => {
     const name = draft.name.trim();
     if (profile)
@@ -136,6 +143,7 @@ function EditContext({
   const lost = invalid ? 0 : expiring(update);
   const removed = expiring(remove);
   async function commit(change: Change, deleting = false) {
+    if (guidedWindow && !deleting && !practiceFits) return false;
     const ok = await save(
       (s, n) => {
         change(s, n);
@@ -176,10 +184,15 @@ function EditContext({
           {...tourMark(
             tour,
             profile ? "windowEdit" : "placeEdit",
-            Boolean(draft.name.trim()) && (!profile || !allDay),
+            Boolean(draft.name.trim()) && (!profile || practiceFits),
           )}
           variant="contained"
-          disabled={!draft.name.trim() || invalid || (!!lost && !confirmed)}
+          disabled={
+            !draft.name.trim() ||
+            invalid ||
+            (!!lost && !confirmed) ||
+            (guidedWindow && !practiceFits)
+          }
           onClick={() => commit(update)}
         >
           {text.save}
@@ -208,6 +221,17 @@ function EditContext({
             {order.map((i) => (
               <Button
                 key={i}
+                {...tourMark(
+                  tour,
+                  "windowEdit",
+                  Boolean(
+                    guidedWindow &&
+                    draft.name.trim() &&
+                    !allDay &&
+                    !dayFits &&
+                    i === practiceDay,
+                  ),
+                )}
                 sx={{ minWidth: 44 }}
                 aria-pressed={draft.days.includes(i)}
                 variant={draft.days.includes(i) ? "contained" : "text"}
@@ -246,11 +270,26 @@ function EditContext({
               />
             }
           />
+          {guidedWindow && draft.name.trim() && !allDay && !practiceFits && (
+            <Typography role="status" variant="body2" color="text.secondary">
+              {text.tourPracticeWindow}
+            </Typography>
+          )}
           {!allDay && (
             <Stack gap={2}>
               {(["start", "end"] as const).map((field) => (
                 <TextField
                   key={field}
+                  {...tourMark(
+                    tour,
+                    "windowEdit",
+                    Boolean(
+                      guidedWindow &&
+                      draft.name.trim() &&
+                      dayFits &&
+                      (field === "start" ? !startFits : startFits && !endFits),
+                    ),
+                  )}
                   label={field === "start" ? text.start : text.end}
                   type="time"
                   value={

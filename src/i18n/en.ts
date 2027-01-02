@@ -233,6 +233,10 @@ export const en = {
   tourBackupHint:
     "No files in practice. Back up and restore your data here after the tour.",
   tourLanguageHint: "Change your language in the regular Settings.",
+  tourPracticeWindow:
+    "Practice takes place today at noon. This window needs to include that time.",
+  tourEarlierMatch:
+    "This task comes first; your practice task remains in the pool.",
   tourWhy: {
     goalNav: "Goals help you do something regularly.",
     goalNew: "Each goal has its own rhythm.",

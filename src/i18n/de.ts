@@ -236,6 +236,10 @@ export const de = {
     "Keine Dateien in der Übung. Danach kannst du hier Daten sichern und wiederherstellen.",
   tourLanguageHint:
     "Die Sprache kannst du in den normalen Einstellungen ändern.",
+  tourPracticeWindow:
+    "Die Übung spielt heute um 12 Uhr. Dieses Zeitfenster muss dann passen.",
+  tourEarlierMatch:
+    "Diese Aufgabe ist zuerst an der Reihe; die Übungsaufgabe bleibt im Pool.",
   tourWhy: {
     goalNav: "Vorsätze helfen dir, regelmäßig etwas zu tun.",
     goalNew: "Jeder Vorsatz hat seinen eigenen Rhythmus.",

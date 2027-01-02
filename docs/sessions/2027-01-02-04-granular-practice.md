@@ -13,3 +13,5 @@ Issue #69, exact `37919d81975e7e4549b560cfc13ebf246d9a04b9`. Owner wants goals f
 ## Next session
 
 Independent exact review and both CI, Developer exact merge and Closer final cumulative #68/#69 v0.9.0 selected TEST, actual journey and disabled choice acceptance. No isolated release or unrelated gate.
+
+Independent review identified existing-repeat explicit choice and legitimate evening/other-day time window risks. Accept the active repeat choice; guide only practice window creation to include fixed practice weekday/noon (highlight actual day/start/end correction and concise why, never silently change user input; production unaffected). Matching progresses only the tracked task ID; another real match resets the search stage without replacing identity, absent candidate returns to place selection. Actual default weekly choice and invalid evening-window recovery regression added.
