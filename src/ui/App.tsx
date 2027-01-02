@@ -278,6 +278,7 @@ function Planner({
   const [places, setPlaces] = useState<string[]>([]);
   const [drawChanged, setDrawChanged] = useState(false);
   const [practiceDrawPending, setPracticeDrawPending] = useState(false);
+  const practiceDrawInFlight = useRef(false);
   const previousPreview = useRef<string | undefined>(undefined);
   const pointerChoice = useRef<string | undefined>(undefined);
   const keyboardChoice = useRef<string | undefined>(undefined);
@@ -538,7 +539,13 @@ function Planner({
     if (!preview?.candidate) return;
     const expected = preview.candidate;
     let result: ReturnType<typeof confirmDraw> | undefined;
-    if (practice) setPracticeDrawPending(true);
+    if (practice) {
+      // Only the activation owning this save may release the recovery guard.
+      // A discrete second activation can reach this handler before React renders.
+      if (practiceDrawInFlight.current) return;
+      practiceDrawInFlight.current = true;
+      setPracticeDrawPending(true);
+    }
     try {
       const ok = await save((s, n) => {
         result = confirmDraw(s, selectedPlaces, n, expected);
@@ -554,7 +561,10 @@ function Planner({
       notify("taskAccepted");
       if (result.id) focusCard(result.id);
     } finally {
-      if (practice) setPracticeDrawPending(false);
+      if (practice) {
+        practiceDrawInFlight.current = false;
+        setPracticeDrawPending(false);
+      }
     }
   }
   function primary() {

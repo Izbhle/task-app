@@ -270,7 +270,17 @@ for (const language of ["de", "en"] as const) {
     await step("drawPlaces");
     await expect(button(page, t.accept)).toHaveCount(0);
     await pick("drawPlaces", t.place, "Practice place");
-    await click("drawAccept", t.accept);
+    if (language === "en") {
+      // Two discrete assistive activations in one turn, before the first
+      // transaction settles. The second must not release its pending guard.
+      await step("drawAccept");
+      const action = button(page, t.accept);
+      await expect(action).toHaveAttribute("data-tour-target", "drawAccept");
+      await action.evaluate((element: HTMLButtonElement) => {
+        element.click();
+        element.click();
+      });
+    } else await click("drawAccept", t.accept);
     await step("taskOpen");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: /Practice task/ }).click();
