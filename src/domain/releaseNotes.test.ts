@@ -136,4 +136,8 @@ it("explains the inactive matching task action in the next version", () => {
   expect(notes.map((note) => note.version)).toEqual(["v0.9.0"]);
   expect(notes[0].changes.en.join(" ")).toContain("action is disabled");
   expect(notes[0].changes.de.join(" ")).toContain("inaktiven Schaltfläche");
+  expect(notes[0].changes.de.join(" ")).toContain(
+    "hervorgehobenen echten Eingaben",
+  );
+  expect(notes[0].changes.en.join(" ")).toContain("highlighted real controls");
 });

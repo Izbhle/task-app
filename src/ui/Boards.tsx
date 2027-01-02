@@ -1,3 +1,4 @@
+import { useTour, tourMark } from "./Onboarding";
 import { UnitProgress } from "./GoalUnits";
 import { useState, type ReactNode } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
@@ -125,6 +126,7 @@ function TaskCard({
   actions?: ReactNode;
 }) {
   const { data, now, save, editTask } = props;
+  const tour = useTour();
   const locale = useLocale();
   const { text, dateLabel, timeLabel } = locale;
   const [draft, setDraft] = useState<{ notes: string; submit: Save }>();
@@ -147,15 +149,20 @@ function TaskCard({
     (last
       ? text.until(dateLabel(end), timeLabel(end))
       : dueText(t, locale) || places);
-  function finish(status: "Abgeschlossen" | "Abgebrochen") {
-    return save(
+  async function finish(status: "Abgeschlossen" | "Abgebrochen") {
+    const ok = await save(
       (s, n) => endTask(s, requireItem(s.tasks, t.id), status, n),
       ({ text }) => text.status[status],
       true,
     );
+    if (ok && status === "Abgeschlossen" && tour?.ids.task === t.id)
+      tour.act("taskComplete");
+    return ok;
   }
   return (
     <Tile
+      guideAction="taskOpen"
+      guideApplies={active && tour?.ids.task === t.id}
       id={t.id}
       title={t.title}
       icon={urgent ? <TriangleAlert size={21} /> : <Square size={20} />}
@@ -186,7 +193,11 @@ function TaskCard({
       )}
       {active ? (
         <>
-          <Button variant="contained" onClick={() => finish("Abgeschlossen")}>
+          <Button
+            {...tourMark(tour, "taskComplete", tour?.ids.task === t.id)}
+            variant="contained"
+            onClick={() => finish("Abgeschlossen")}
+          >
             {text.complete}
           </Button>
           <Button onClick={() => setDraft({ notes: t.notes, submit: save })}>
@@ -264,6 +275,7 @@ function GoalCard({
   actions?: ReactNode;
 }) {
   const { save, board, editGoal } = props;
+  const tour = useTour();
   const { text, dateLabel } = useLocale();
   const period = text.periods[g.frequency];
   const reset = nextReset(g.frequency, g.periodStart);
@@ -272,8 +284,8 @@ function GoalCard({
   const notes = currentPeriod ? (g.periodNotes ?? g.notes) : g.notes;
   const units = unitTarget(g);
   const partial = g.completedUnits + 1 < units;
-  function finish(status: "Erledigt" | "Ausgesetzt") {
-    return save(
+  async function finish(status: "Erledigt" | "Ausgesetzt") {
+    const ok = await save(
       (s, n) => {
         const current = requireItem(s.goals, g.id);
         if (current.periodStart !== g.periodStart)
@@ -287,9 +299,14 @@ function GoalCard({
       true,
       g.id,
     );
+    if (ok && status === "Erledigt" && tour?.ids.goal === g.id)
+      tour.act("goalUnit");
+    return ok;
   }
   return (
     <Tile
+      guideAction="goalOpen"
+      guideApplies={currentPeriod && tour?.ids.goal === g.id}
       goalTone
       id={g.id}
       icon={<Repeat2 size={21} />}
@@ -326,6 +343,7 @@ function GoalCard({
       {currentPeriod ? (
         <>
           <Button
+            {...tourMark(tour, "goalUnit", tour?.ids.goal === g.id)}
             color="secondary"
             variant="contained"
             onClick={() => finish("Erledigt")}
@@ -359,6 +377,7 @@ function GoalCard({
   );
 }
 function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
+  const tour = useTour();
   const locale = useLocale();
   const { text, dateLabel, timeLabel } = locale;
   const period = h.kind === "period",
@@ -366,6 +385,8 @@ function ArchiveCard({ h, save }: { h: Entry; save: Save }) {
     notes = period ? h.notes : h.task.notes;
   return (
     <Tile
+      guideAction="archiveOpen"
+      guideApplies={tour?.ids.task === h.id}
       id={h.id}
       title={title}
       goalTone={period}

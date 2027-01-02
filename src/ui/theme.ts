@@ -82,6 +82,7 @@ export function createAppTheme(mode: PaletteMode) {
       MuiCssBaseline: {
         styleOverrides: {
           ":root": {
+            "--app-primary": colors.primary,
             "--app-goal-surface": colors.goalSurface,
             "--app-action-surface": colors.actionSurface,
             "--app-structural-divider": colors.structuralDivider,

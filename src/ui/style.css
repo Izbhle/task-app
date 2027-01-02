@@ -224,3 +224,9 @@ input[type="time"] {
     scroll-behavior: auto !important;
   }
 }
+
+[data-tour-target] {
+  outline: 3px solid var(--app-primary, #066450) !important;
+  outline-offset: -3px;
+  border-radius: 8px;
+}

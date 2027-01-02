@@ -221,70 +221,66 @@ export const de = {
   dragCancel: (name: string) => `Verschieben von „${name}“ abgebrochen.`,
   tourWelcome: "Willkommen!",
   tourWelcomeBody:
-    "Lerne die App in einer kurzen interaktiven Einführung kennen. Du übst mit Beispieldaten, die nicht gespeichert werden. Deine eigenen Daten bleiben unverändert.",
+    "Folge den hervorgehobenen Aktionen. Du übst in einem leeren Übungsbereich; deine echten Daten bleiben unverändert.",
   tourStart: "Einführung starten",
   tourSkip: "Einführung überspringen",
   tourReplay: "Einführung wiederholen",
   tourPractice: "Übung",
   tourExit: "Übung beenden",
-  tourBack: "Zurück",
-  tourNext: "Weiter",
+  tourRestart: "Übung neu starten",
+  tourProgressLabel: "Fortschritt der Einführung",
+  tourProgressValue: (done: number, total: number) =>
+    `${done} von ${total} Aktionen abgeschlossen`,
   tourFinish: "Einführung abschließen",
-  tourTransitionTitle: (destination: string) => `Wechsel zu „${destination}“`,
-  tourTransitionTab:
-    "Wähle den markierten Tab unten, um diesen Schritt zu öffnen.",
-  tourTransitionSettings:
-    "Wähle das markierte Zahnrad oben rechts, um diesen Schritt zu öffnen.",
-  tourCancelTransition: (step: number) => `Zurück zu Schritt ${step}`,
-  tourProgress: (step: number, total: number) => `Schritt ${step} von ${total}`,
-  tourDialogHint: "Änderungen gelten nur für die Übung.",
   tourBackupHint:
     "Keine Dateien in der Übung. Danach kannst du hier Daten sichern und wiederherstellen.",
   tourLanguageHint:
     "Die Sprache kannst du in den normalen Einstellungen ändern.",
-  tourSamples: {
-    place: "Zuhause",
-    window: "Jeden Tag",
-    task: "Buch zurückgeben",
-    otherTask: "Einkaufsliste schreiben",
-    activeTask: "Pflanze gießen",
-    archivedTask: "Tasche packen",
-    goal: "Lesen",
-    target: "Kapitel lesen",
-  },
-  tour: {
-    pool: {
-      title: "Dein Aufgabenpool",
-      body: "Sammle Aufgaben, auch ohne Termin. Erstelle eine Übungsaufgabe: Ein Titel genügt. Weitere Optionen: Priorität, Orte, Zeitfenster, Fristen. Die letzte Gelegenheit kann vor der Frist liegen. Ordne Aufgaben um oder verschiebe sie manuell nach „Aktuell“; dort kannst du auch neue erstellen. Manuell ohne Orts- und Zeitfilter.",
-    },
-    contexts: {
-      title: "Wo und wann passt eine Aufgabe?",
-      body: "Lege Orte und wiederkehrende Zeitfenster (Tage und Uhrzeiten) fest. Die App fragt nach Orten, ohne deinen Standort zu ermitteln. Ohne Einschränkungen sind Aufgaben überall und jederzeit verfügbar. Bearbeite die Beispiele.",
-    },
-    draw: {
-      title: "Eine passende Aufgabe übernehmen",
-      body: "„Aktuell“ zeigt angenommene Aufgaben und offene Vorsätze. Wähle Orte und übernimm die angezeigte Aufgabe. Wichtige Aufgaben haben ab 48 Stunden vor ihrer letzten Gelegenheit Vorrang (früheste letzte Gelegenheit zuerst). Ansonsten zählen Priorität und Reihenfolge im Pool. Ohne Treffer bleibt die Schaltfläche inaktiv.",
-    },
-    finish: {
-      title: "Aufgaben bearbeiten",
-      body: "Öffne eine Aufgabe: Anmerkungen ergänzen, abschließen oder abbrechen. Das Ergebnis landet im Archiv; die Meldung bietet Rückgängig. Mehrere Aufgaben können aktiv sein.",
-    },
-    goals: {
-      title: "Wiederkehrende Vorsätze",
-      body: "Vorsätze erneuern sich täglich um Mitternacht, montags oder am Monatsersten. Standardziel: was du tun möchtest; Anzahl: wie oft pro Zeitraum. Erstelle oder bearbeite einen Übungsvorsatz.",
-    },
-    currentGoal: {
-      title: "Nur diesen Zeitraum ändern",
-      body: "Öffne einen Vorsatz unter „Aktuell“. Ändere Ziel oder Anzahl für diesen Zeitraum, erfasse eine Einheit oder setze ihn aus. Danach gilt wieder das Standardziel. Abgeschlossene und ausgesetzte Zeiträume bleiben im Archiv.",
-    },
-    archive: {
-      title: "Deine Ergebnisse im Archiv",
-      body: "Abgeschlossene, abgebrochene und abgelaufene Aufgaben sowie vergangene Vorsatz-Zeiträume. Öffne einen Eintrag für Details. Auch Teilfortschritt bleibt neutral.",
-    },
-    settings: {
-      title: "Deine App, deine Daten",
-      body: "Sprache, Orte, Zeitfenster, Erinnerungen, Rückgängig ohne Zeitlimit und App-Symbol-Hinweise (falls verfügbar). Deine Daten bleiben auf dem Gerät. Sichere sie regelmäßig; Import ersetzt vorhandene Daten unwiderruflich. Nach Einrichtung offline nutzbar. Einführung jederzeit wiederholbar; beim Abschluss werden Übungsdaten verworfen und du kehrst zur ursprünglichen Ansicht zurück.",
-    },
+  tourPracticeWindow:
+    "Die Übung spielt heute um 12 Uhr. Dieses Zeitfenster muss dann passen.",
+  tourEarlierMatch:
+    "Diese Aufgabe ist zuerst an der Reihe; die Übungsaufgabe bleibt im Pool.",
+  tourWhy: {
+    goalNav: "Vorsätze helfen dir, regelmäßig etwas zu tun.",
+    goalNew: "Jeder Vorsatz hat seinen eigenen Rhythmus.",
+    goalTitle: "Der Titel sagt dir, worum es geht.",
+    goalRepeat: "Die Wiederholung bestimmt, wann dein Fortschritt neu beginnt.",
+    goalTarget:
+      "Das Standardziel beschreibt, was du pro Zeitraum erreichen möchtest.",
+    goalCount: "Mehr als eine Zieleinheit macht Teilfortschritt sichtbar.",
+    goalSave: "Das Standardziel gilt auch beim nächsten Zeitraum.",
+    nowGoal: "Aktuell zeigt offene Vorsätze und angenommene Aufgaben.",
+    goalOpen:
+      "Ein geöffneter Vorsatz zeigt die Möglichkeiten für diesen Zeitraum.",
+    goalUnit: "Jede erledigte Einheit zählt zum Fortschritt.",
+    poolNav: "Im Aufgabenpool sammelst du Aufgaben, auch ohne Termin.",
+    settingsOpen: "Orte und Zeitfenster helfen, passende Aufgaben zu finden.",
+    placeNew: "Ortsnamen helfen bei der Auswahl, ohne Standortermittlung.",
+    placeEdit: "Ein kurzer Name genügt; dein Standort wird nicht ermittelt.",
+    windowNew:
+      "Zeitfenster steuern, wann die automatische Auswahl eine Aufgabe berücksichtigt.",
+    windowEdit:
+      "Ein Name und passende Uhrzeiten machen ein Zeitfenster wiederverwendbar.",
+    poolReturn: "Diese Angaben kannst du vielen Aufgaben zuordnen.",
+    taskNew: "Ein Titel genügt für eine neue Aufgabe.",
+    taskTitle: "Ein konkreter Name macht den nächsten Schritt klar.",
+    taskDetails: "Weitere Optionen begrenzen, wann und wo eine Aufgabe passt.",
+    taskPlaces: "Aufgaben passen an einem der zugeordneten Orte.",
+    taskWindows: "Zeitfenster begrenzen die automatische Auswahl.",
+    taskSave: "Der Pool bewahrt Aufgaben bis zur Übernahme auf.",
+    nowTask: "Aktuell bündelt, was du jetzt tun kannst.",
+    drawOpen: "Die Suche berücksichtigt Orte, Zeitfenster und Vorrang.",
+    drawPlaces: "Ohne Ortsauswahl passen nur ortsunabhängige Aufgaben.",
+    drawAccept:
+      "Die erste passende Aufgabe wandert nach „Aktuell“; Vorrang, Priorität und Reihenfolge entscheiden.",
+    taskOpen: "Aktive Aufgaben lassen sich bearbeiten oder abschließen.",
+    taskComplete:
+      "Abgeschlossene Aufgaben wandern ins Archiv; Rückgängig bleibt kurz verfügbar.",
+    archiveNav:
+      "Das Archiv hält Ergebnisse fest, auch wenn etwas nicht abgeschlossen wurde.",
+    archiveOpen: "Hier bleiben Details und Ergebnis erhalten.",
+    finish:
+      "Die Übungsdaten werden verworfen. Deine echten Daten bleiben unverändert.",
   },
   board: {
     Aktuell: "Aktuell",

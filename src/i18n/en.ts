@@ -219,68 +219,60 @@ export const en = {
   dragCancel: (name: string) => `Cancelled moving “${name}”.`,
   tourWelcome: "Welcome!",
   tourWelcomeBody:
-    "Get to know the app with a short, interactive introduction. Practice using examples that are not saved. Your own data stays unchanged.",
+    "Follow the highlighted actions in a blank practice workspace. Your real data stays unchanged.",
   tourStart: "Start the tour",
   tourSkip: "Skip the tour",
   tourReplay: "Replay the tour",
   tourPractice: "Practice",
   tourExit: "Exit practice",
-  tourBack: "Back",
-  tourNext: "Next",
+  tourRestart: "Restart practice",
+  tourProgressLabel: "Tour progress",
+  tourProgressValue: (done: number, total: number) =>
+    `${done} of ${total} actions completed`,
   tourFinish: "Finish the tour",
-  tourTransitionTitle: (destination: string) => `Go to ${destination}`,
-  tourTransitionTab: "Select the highlighted tab below to open this step.",
-  tourTransitionSettings:
-    "Select the highlighted gear at the top right to open this step.",
-  tourCancelTransition: (step: number) => `Return to step ${step}`,
-  tourProgress: (step: number, total: number) => `Step ${step} of ${total}`,
-  tourDialogHint: "Changes affect only practice.",
   tourBackupHint:
     "No files in practice. Back up and restore your data here after the tour.",
   tourLanguageHint: "Change your language in the regular Settings.",
-  tourSamples: {
-    place: "Home",
-    window: "Every day",
-    task: "Return a book",
-    otherTask: "Write a shopping list",
-    activeTask: "Water a plant",
-    archivedTask: "Pack a bag",
-    goal: "Read",
-    target: "Read chapters",
-  },
-  tour: {
-    pool: {
-      title: "Your task pool",
-      body: "Collect tasks, even without a date. Create a practice task: a title is enough. More options: priority, places, time windows, deadlines. The last chance can precede the deadline. Reorder tasks, move one to Now or create one there. Manual selection bypasses place and time filters.",
-    },
-    contexts: {
-      title: "Where and when does a task fit?",
-      body: "Set places and recurring time windows (days and hours). The app asks for places, never looks up your location. Unrestricted tasks are available anywhere, anytime. Edit the examples.",
-    },
-    draw: {
-      title: "Take a matching task",
-      body: "Now shows accepted tasks and open goals. Choose places and add the displayed task. Important tasks take precedence from 48 hours before their last chance (earliest last chance first). Otherwise priority and pool order decide. Without a match, the button is disabled.",
-    },
-    finish: {
-      title: "Work on tasks",
-      body: "Open a task: add notes, complete or cancel it. Outcomes go to Archive; the notification offers Undo. Several tasks can be active.",
-    },
-    goals: {
-      title: "Recurring goals",
-      body: "Goals reset daily at midnight, on Mondays or on the first of the month. Default target: what to do; count: how often per period. Create or edit a practice goal.",
-    },
-    currentGoal: {
-      title: "Change only this period",
-      body: "Open a goal in Now. Change this period’s target or count, record a unit or skip it. The next repeat uses the default target. Completed and skipped periods remain in Archive.",
-    },
-    archive: {
-      title: "Your outcomes in Archive",
-      body: "Completed, cancelled and expired tasks and past goal periods. Open any entry for details. Partial goal progress is recorded neutrally.",
-    },
-    settings: {
-      title: "Your app, your data",
-      body: "Language, places, time windows, reminders, unlimited undo and app icon badges (where supported). Data stays on this device. Back up regularly; importing replaces existing data and cannot be undone. Works offline after setup. Replay the tour any time; finishing discards practice data and returns you to the starting view.",
-    },
+  tourPracticeWindow:
+    "Practice takes place today at noon. This window needs to include that time.",
+  tourEarlierMatch:
+    "This task comes first; your practice task remains in the pool.",
+  tourWhy: {
+    goalNav: "Goals help you do something regularly.",
+    goalNew: "Each goal has its own rhythm.",
+    goalTitle: "The title tells you what you are working toward.",
+    goalRepeat: "Repeating determines when your progress starts over.",
+    goalTarget:
+      "The default target describes what you want to achieve per period.",
+    goalCount: "More than one target unit makes partial progress visible.",
+    goalSave: "The default target also applies next period.",
+    nowGoal: "Now shows open goals and accepted tasks.",
+    goalOpen: "An open goal shows what you can do this period.",
+    goalUnit: "Every completed unit counts toward progress.",
+    poolNav: "Collect tasks in the pool, even without a date.",
+    settingsOpen: "Places and time windows help find suitable tasks.",
+    placeNew: "Named places help match tasks without location tracking.",
+    placeEdit: "A short name is enough; your location is not tracked.",
+    windowNew:
+      "Time windows control when a task is eligible for automatic selection.",
+    windowEdit: "A name and suitable hours make a window reusable.",
+    poolReturn: "These choices can be linked to many tasks.",
+    taskNew: "A title is enough for a new task.",
+    taskTitle: "A concrete name clarifies the next action.",
+    taskDetails: "More options narrow when and where a task fits.",
+    taskPlaces: "Tasks fit at any linked place.",
+    taskWindows: "Time windows limit automatic selection.",
+    taskSave: "The pool keeps tasks until you accept them.",
+    nowTask: "Now brings together what you can do next.",
+    drawOpen: "Matching considers places, time windows and urgency.",
+    drawPlaces: "Without selected places, only unrestricted tasks fit.",
+    drawAccept:
+      "The first matching task moves to Now; urgency, priority and order decide.",
+    taskOpen: "Active tasks can be edited or completed.",
+    taskComplete: "Completed tasks move to Archive; Undo is available briefly.",
+    archiveNav: "Archive keeps outcomes even when something is not completed.",
+    archiveOpen: "Details and outcomes are preserved here.",
+    finish: "Practice data is discarded. Your real data stays unchanged.",
   },
   board: {
     Aktuell: "Now",

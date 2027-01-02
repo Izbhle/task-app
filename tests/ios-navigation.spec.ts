@@ -202,13 +202,13 @@ test("installed iOS cue remains a real focusable destination", async ({
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("./");
   await button(page, "Einführung starten").click();
-  const target = button(page, "Aufgabenpool");
-  await expect(target).toHaveAttribute("data-tour-target", "Vorgeplant");
+  const target = button(page, "Vorsätze");
+  await expect(target).toHaveAttribute("data-tour-target", "goalNav");
   await expect(target).toHaveCSS("animation-name", "tour-destination-pulse");
   await expect(target).toBeFocused();
   await target.press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Aufgabenpool", level: 1 }),
+    page.getByRole("heading", { name: "Vorsätze", level: 1 }),
   ).toBeVisible();
   await expect(target).not.toHaveAttribute("data-tour-target", /./);
   await checkLayout(page);

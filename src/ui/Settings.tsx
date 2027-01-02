@@ -1,3 +1,4 @@
+import { useTour, tourMark } from "./Onboarding";
 import {
   useEffect,
   useRef,
@@ -92,6 +93,7 @@ function EditContext({
 }: Props & { edit: Edit; close: () => void }) {
   const save = useFormSave(currentSave);
   const { text } = useLocale();
+  const tour = useTour();
   const { item, profile } = edit;
   const kind = profile ? "profiles" : "places";
   const [draft, set] = useState<Profile>(() => ({
@@ -111,6 +113,13 @@ function EditContext({
     (!draft.days.length ||
       draft.start >= draft.end ||
       !Number.isFinite(draft.start + draft.end));
+  const guidedWindow = profile && !item && tour?.step === "windowEdit";
+  const practiceDay = new Date(now).getDay();
+  const practiceMinute = minutes(time(now));
+  const dayFits = draft.days.includes(practiceDay);
+  const startFits = draft.start <= practiceMinute;
+  const endFits = draft.end > practiceMinute;
+  const practiceFits = !invalid && !allDay && dayFits && startFits && endFits;
   const update: Change = (s) => {
     const name = draft.name.trim();
     if (profile)
@@ -134,6 +143,7 @@ function EditContext({
   const lost = invalid ? 0 : expiring(update);
   const removed = expiring(remove);
   async function commit(change: Change, deleting = false) {
+    if (guidedWindow && !deleting && !practiceFits) return false;
     const ok = await save(
       (s, n) => {
         change(s, n);
@@ -150,7 +160,11 @@ function EditContext({
           : "placeSaved",
       deleting || !!lost,
     );
-    if (ok) close();
+    if (ok) {
+      if (!deleting && !item && (!profile || !allDay))
+        tour?.act(profile ? "windowEdit" : "placeEdit", draft.id);
+      close();
+    }
     return ok;
   }
   return (
@@ -167,8 +181,18 @@ function EditContext({
       close={close}
       actions={
         <Button
+          {...tourMark(
+            tour,
+            profile ? "windowEdit" : "placeEdit",
+            Boolean(draft.name.trim()) && (!profile || practiceFits),
+          )}
           variant="contained"
-          disabled={!draft.name.trim() || invalid || (!!lost && !confirmed)}
+          disabled={
+            !draft.name.trim() ||
+            invalid ||
+            (!!lost && !confirmed) ||
+            (guidedWindow && !practiceFits)
+          }
           onClick={() => commit(update)}
         >
           {text.save}
@@ -176,6 +200,11 @@ function EditContext({
       }
     >
       <TextField
+        {...tourMark(
+          tour,
+          profile ? "windowEdit" : "placeEdit",
+          !draft.name.trim(),
+        )}
         autoFocus
         label={text.name}
         value={draft.name}
@@ -192,6 +221,17 @@ function EditContext({
             {order.map((i) => (
               <Button
                 key={i}
+                {...tourMark(
+                  tour,
+                  "windowEdit",
+                  Boolean(
+                    guidedWindow &&
+                    draft.name.trim() &&
+                    !allDay &&
+                    !dayFits &&
+                    i === practiceDay,
+                  ),
+                )}
                 sx={{ minWidth: 44 }}
                 aria-pressed={draft.days.includes(i)}
                 variant={draft.days.includes(i) ? "contained" : "text"}
@@ -210,6 +250,11 @@ function EditContext({
             ))}
           </Stack>
           <FormControlLabel
+            {...tourMark(
+              tour,
+              "windowEdit",
+              Boolean(draft.name.trim()) && allDay,
+            )}
             label={text.allDay}
             control={
               <Switch
@@ -225,11 +270,26 @@ function EditContext({
               />
             }
           />
+          {guidedWindow && draft.name.trim() && !allDay && !practiceFits && (
+            <Typography role="status" variant="body2" color="text.secondary">
+              {text.tourPracticeWindow}
+            </Typography>
+          )}
           {!allDay && (
             <Stack gap={2}>
               {(["start", "end"] as const).map((field) => (
                 <TextField
                   key={field}
+                  {...tourMark(
+                    tour,
+                    "windowEdit",
+                    Boolean(
+                      guidedWindow &&
+                      draft.name.trim() &&
+                      dayFits &&
+                      (field === "start" ? !startFits : startFits && !endFits),
+                    ),
+                  )}
                   label={field === "start" ? text.start : text.end}
                   type="time"
                   value={
@@ -466,6 +526,7 @@ function Backup({ data, save, reset, practice }: Props) {
 }
 export function Settings(props: Props) {
   const { environment } = useEnvironment();
+  const tour = useTour();
   const { data, save } = props;
   const locale = useLocale();
   const { text, language, setLanguage } = locale;
@@ -561,8 +622,12 @@ export function Settings(props: Props) {
             </ButtonBase>
           ))}
           <Button
+            {...tourMark(tour, profile ? "windowNew" : "placeNew")}
             sx={{ width: "100%", justifyContent: "start", p: 2 }}
-            onClick={() => setEdit({ profile })}
+            onClick={() => {
+              tour?.act(profile ? "windowNew" : "placeNew");
+              setEdit({ profile });
+            }}
           >
             + {profile ? text.addProfile : text.addPlace}
           </Button>
@@ -631,7 +696,15 @@ export function Settings(props: Props) {
       </Group>
       <Backup {...props} />
       {edit && (
-        <EditContext {...props} edit={edit} close={() => setEdit(undefined)} />
+        <EditContext
+          {...props}
+          edit={edit}
+          close={() => {
+            tour?.reset(["placeEdit"], "placeNew");
+            tour?.reset(["windowEdit"], "windowNew");
+            setEdit(undefined);
+          }}
+        />
       )}
     </Stack>
   );

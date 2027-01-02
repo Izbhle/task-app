@@ -1,3 +1,4 @@
+import { useTour, tourMark } from "./Onboarding";
 import { UnitPicker } from "./GoalUnits";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -146,6 +147,7 @@ export function TaskEditor({
   accepted,
 }: Props & { task?: Ticket; accepted: () => void }) {
   const { text, dateLabel, timeLabel } = useLocale();
+  const tour = useTour();
   const [t, set] = useState(() => task ?? newTicket(crypto.randomUUID(), now));
   const [more, setMore] = useState(!!task);
   const save = useFormSave(currentSave);
@@ -190,6 +192,14 @@ export function TaskEditor({
         direct ? "taskAccepted" : task ? "saved" : "taskPlanned",
       )
     ) {
+      if (
+        !direct &&
+        tour?.ids.place &&
+        tour.ids.window &&
+        t.places.includes(tour.ids.place) &&
+        t.profiles.includes(tour.ids.window)
+      )
+        tour.act("taskSave", t.id);
       close();
       if (direct) accepted();
     }
@@ -199,26 +209,38 @@ export function TaskEditor({
       title={task ? text.editTask : text.newTask}
       close={close}
       actions={
-        <Button variant="contained" onClick={() => submit()}>
+        <Button
+          {...tourMark(tour, "taskSave")}
+          variant="contained"
+          onClick={() => submit()}
+        >
           {task ? text.save : text.plan}
         </Button>
       }
     >
       <TextField
+        {...tourMark(tour, "taskTitle")}
         autoFocus
         label={text.title}
         value={t.title}
         error={invalid && !t.title.trim()}
         helperText={invalid && !t.title.trim() ? text.titleRequired : undefined}
-        onChange={(e) => set({ ...t, title: e.target.value })}
+        onChange={(e) => {
+          set({ ...t, title: e.target.value });
+          if (e.target.value.trim()) tour?.act("taskTitle");
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) void submit();
         }}
       />
       <Notes value={t.notes} set={(notes) => set({ ...t, notes })} />
       <Button
+        {...tourMark(tour, "taskDetails")}
         aria-expanded={more}
-        onClick={() => setMore(!more)}
+        onClick={() => {
+          setMore(!more);
+          if (!more) tour?.act("taskDetails");
+        }}
         endIcon={more ? <ChevronUp /> : <ChevronDown />}
       >
         {text.moreOptions}
@@ -244,18 +266,28 @@ export function TaskEditor({
             ))}
           </TextField>
           <Picker
+            guideAction="taskPlaces"
             label={text.places}
             emptyLabel={text.noPlacesSelected}
             options={data.places}
             value={t.places}
-            change={(places) => set({ ...t, places })}
+            change={(places) => {
+              set({ ...t, places });
+              if (tour?.ids.place && places.includes(tour.ids.place))
+                tour.act("taskPlaces");
+            }}
           />
           <Picker
+            guideAction="taskWindows"
             label={text.profiles}
             emptyLabel={text.anytime}
             options={data.profiles}
             value={t.profiles}
-            change={(profiles) => set({ ...t, profiles })}
+            change={(profiles) => {
+              set({ ...t, profiles });
+              if (tour?.ids.window && profiles.includes(tour.ids.window))
+                tour.act("taskWindows");
+            }}
           />
           <OptionalField
             label={text.availableFrom}
@@ -351,6 +383,7 @@ export function GoalEditor({
   currentPeriod,
 }: Props & { goal?: Goal; currentPeriod: boolean }) {
   const { text, dateLabel } = useLocale();
+  const tour = useTour();
   const [g, set] = useState(() => goal ?? newGoal(crypto.randomUUID(), now));
   const compact = useMediaQuery("(max-width: 20.99em)");
   const [frequency, choose] = useState(
@@ -369,9 +402,13 @@ export function GoalEditor({
     units <= g.completedUnits;
   const unitField = (
     <UnitPicker
+      guideAction={currentPeriod ? undefined : "goalCount"}
       label={currentPeriod ? text.periodUnits : text.defaultUnits}
       value={units}
-      onChange={setUnitInput}
+      onChange={(value) => {
+        setUnitInput(value);
+        if (value >= 2 && !currentPeriod) tour?.act("goalCount");
+      }}
       minimum={minimum}
       maximum={unitLimit}
       hint={
@@ -423,8 +460,10 @@ export function GoalEditor({
           }
         }
       }, "goalSaved")
-    )
+    ) {
+      if (!goal && units >= 2) tour?.act("goalSave", g.id);
       close();
+    }
   }
   return (
     <Modal
@@ -433,7 +472,12 @@ export function GoalEditor({
       }
       close={close}
       actions={
-        <Button variant="contained" color="secondary" onClick={submit}>
+        <Button
+          {...tourMark(tour, "goalSave")}
+          variant="contained"
+          color="secondary"
+          onClick={submit}
+        >
           {text.save}
         </Button>
       }
@@ -469,10 +513,14 @@ export function GoalEditor({
       ) : (
         <>
           <TextField
+            {...tourMark(tour, "goalTitle")}
             autoFocus
             label={text.title}
             value={g.title}
-            onChange={(e) => set({ ...g, title: e.target.value })}
+            onChange={(e) => {
+              set({ ...g, title: e.target.value });
+              if (e.target.value.trim()) tour?.act("goalTitle");
+            }}
             error={invalid && !g.title.trim()}
             helperText={
               invalid && !g.title.trim() ? text.titleRequired : undefined
@@ -483,6 +531,7 @@ export function GoalEditor({
               {text.repeat}
             </Typography>
             <ToggleButtonGroup
+              {...tourMark(tour, "goalRepeat")}
               exclusive
               fullWidth
               color="secondary"
@@ -490,7 +539,10 @@ export function GoalEditor({
               aria-label={text.repeat}
               value={frequency}
               onChange={(_, value) => {
+                // Selecting the already-active repeat is a valid explicit
+                // choice (exclusive ToggleButtonGroup reports null).
                 if (value) choose(value);
+                tour?.act("goalRepeat");
               }}
               sx={{
                 "& button": {
@@ -534,13 +586,14 @@ export function GoalEditor({
             </Typography>
           </Stack>
           <TextField
+            {...tourMark(tour, "goalTarget")}
             label={period.defaultTarget}
             value={standard}
-            onChange={(e) =>
-              deferred
-                ? setNextTarget(e.target.value)
-                : set({ ...g, standard: e.target.value })
-            }
+            onChange={(e) => {
+              if (deferred) setNextTarget(e.target.value);
+              else set({ ...g, standard: e.target.value });
+              if (e.target.value.trim()) tour?.act("goalTarget");
+            }}
           />
           {unitField}
           <Notes value={g.notes} set={(notes) => set({ ...g, notes })} />
