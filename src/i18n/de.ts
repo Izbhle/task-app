@@ -26,15 +26,17 @@ export const de = {
   newTask: "Neue Aufgabe",
   newGoal: "Neuer Vorsatz",
   drawWhere: "Wo bist du?",
-  drawTask: "Passende Aufgabe automatisch übernehmen",
+  drawTask: (title: string) => `„${title}“ übernehmen`,
+  drawSavePlaces: "Ortsauswahl speichern",
+  drawChanged:
+    "Die passende Aufgabe hat sich geändert. Prüfe die neue Auswahl.",
   drawMultiple: "Mehrere Orte möglich",
-  drawAddPlaces: "Orte kannst du in den Einstellungen hinzufügen.",
-  drawNoPlaces:
-    "Ohne Auswahl werden nur ortsunabhängige Aufgaben berücksichtigt.",
+  drawAddPlaces: "Orte in den Einstellungen hinzufügen.",
+  drawNoPlaces: "Ohne Auswahl nur ortsunabhängige Aufgaben.",
   drawActionHelp:
-    "Es wird einmalig die erste passende Aufgabe nach Vorrang, Priorität und Reihenfolge direkt nach „Aktuell“ verschoben. Es gibt keine Vorschau.",
+    "Die App zeigt die erste passende Aufgabe. Übernimm sie nach „Aktuell“.",
   timeWindowsHelp:
-    "Wiederkehrende Zeitfenster mit Wochentagen und Uhrzeiten. Aufgaben mit diesen Fenstern können nur zu passenden Zeiten automatisch ausgewählt werden.",
+    "Wochentage und Uhrzeiten begrenzen die automatische Aufgabenauswahl.",
   defaultCountProtected:
     "Die Zielanzahl bleibt höher als die bereits erreichten Einheiten.",
   drawNoMatch: "Aktuell keine passende Aufgabe verfügbar",
@@ -236,10 +238,9 @@ export const de = {
     "Wähle das markierte Zahnrad oben rechts, um diesen Schritt zu öffnen.",
   tourCancelTransition: (step: number) => `Zurück zu Schritt ${step}`,
   tourProgress: (step: number, total: number) => `Schritt ${step} von ${total}`,
-  tourDialogHint:
-    "Du kannst diese Funktion ausprobieren. Änderungen betreffen nur die Übung.",
+  tourDialogHint: "Änderungen gelten nur für die Übung.",
   tourBackupHint:
-    "Dateien werden in der Übung weder geöffnet noch gespeichert. Im echten Betrieb kannst du hier deine Daten sichern und wiederherstellen.",
+    "Keine Dateien in der Übung. Danach kannst du hier Daten sichern und wiederherstellen.",
   tourLanguageHint:
     "Die Sprache kannst du in den normalen Einstellungen ändern.",
   tourSamples: {
@@ -255,35 +256,35 @@ export const de = {
   tour: {
     pool: {
       title: "Dein Aufgabenpool",
-      body: "Hier sammelst du Aufgaben, auch ohne festen Termin. Erstelle eine beliebige Übungsaufgabe: Ein Titel genügt. Unter den weiteren Optionen findest du Priorität, Orte, Zeitfenster und Fristen. Die letzte Gelegenheit kann früher als die Frist liegen. Du kannst die Reihenfolge ändern, eine Aufgabe manuell nach „Aktuell“ verschieben oder eine neue direkt dort erstellen. Die manuelle Auswahl überspringt die Orts- und Zeitfilter.",
+      body: "Sammle Aufgaben, auch ohne Termin. Erstelle eine Übungsaufgabe: Ein Titel genügt. Weitere Optionen: Priorität, Orte, Zeitfenster, Fristen. Die letzte Gelegenheit kann vor der Frist liegen. Ordne Aufgaben um oder verschiebe sie manuell nach „Aktuell“; dort kannst du auch neue erstellen. Manuell ohne Orts- und Zeitfilter.",
     },
     contexts: {
       title: "Wo und wann passt eine Aufgabe?",
-      body: "Lege benannte Orte und wiederkehrende Zeitfenster mit Wochentagen und Uhrzeiten fest. Die App fragt deinen Ort ab, ohne deinen Standort zu ermitteln. Eine Aufgabe ohne Einschränkungen ist überall und jederzeit verfügbar. Du kannst die Beispiele bearbeiten.",
+      body: "Lege Orte und wiederkehrende Zeitfenster (Tage und Uhrzeiten) fest. Die App fragt nach Orten, ohne deinen Standort zu ermitteln. Ohne Einschränkungen sind Aufgaben überall und jederzeit verfügbar. Bearbeite die Beispiele.",
     },
     draw: {
       title: "Eine passende Aufgabe übernehmen",
-      body: "„Aktuell“ zeigt angenommene Aufgaben und offene Vorsätze. Starte die Suche und wähle einen oder mehrere Orte. Die App übernimmt genau eine passende Aufgabe: wichtige Fristen ab 48 Stunden vor der letzten Gelegenheit zuerst, dann Priorität und Reihenfolge. Ohne passende Aufgabe bleibt der Pool unverändert. Probiere es aus!",
+      body: "„Aktuell“ zeigt angenommene Aufgaben und offene Vorsätze. Wähle Orte und übernimm die angezeigte Aufgabe. Wichtige Aufgaben haben ab 48 Stunden vor ihrer letzten Gelegenheit Vorrang (früheste letzte Gelegenheit zuerst). Ansonsten zählen Priorität und Reihenfolge im Pool. Ohne Treffer bleibt der Pool unverändert.",
     },
     finish: {
       title: "Aufgaben bearbeiten",
-      body: "Öffne eine aktive Aufgabe. Ergänze Anmerkungen, schließe sie ab oder brich sie ab. Das Ergebnis erscheint im Archiv; die Meldung bietet dir bei Bedarf Rückgängig. Du kannst mehrere Aufgaben gleichzeitig aktiv haben.",
+      body: "Öffne eine Aufgabe: Anmerkungen ergänzen, abschließen oder abbrechen. Das Ergebnis landet im Archiv; die Meldung bietet Rückgängig. Mehrere Aufgaben können aktiv sein.",
     },
     goals: {
       title: "Wiederkehrende Vorsätze",
-      body: "Hier legst du Vorsätze für jeden Tag, jede Woche oder jeden Monat fest. Sie erneuern sich um Mitternacht, montags oder am Monatsersten. Das Standardziel beschreibt, was du tun möchtest; die Anzahl bestimmt, wie oft es pro Zeitraum zählen soll. Erstelle oder bearbeite einen Übungsvorsatz.",
+      body: "Vorsätze erneuern sich täglich um Mitternacht, montags oder am Monatsersten. Standardziel: was du tun möchtest; Anzahl: wie oft pro Zeitraum. Erstelle oder bearbeite einen Übungsvorsatz.",
     },
     currentGoal: {
       title: "Nur diesen Zeitraum ändern",
-      body: "Öffne einen Vorsatz unter „Aktuell“. Passe sein Ziel oder die Anzahl nur für diesen Zeitraum an, erfasse eine Einheit oder setze ihn aus. Die nächste Wiederholung startet mit dem Standardziel. Abgeschlossene und ausgesetzte Zeiträume bleiben im Archiv.",
+      body: "Öffne einen Vorsatz unter „Aktuell“. Ändere Ziel oder Anzahl für diesen Zeitraum, erfasse eine Einheit oder setze ihn aus. Danach gilt wieder das Standardziel. Abgeschlossene und ausgesetzte Zeiträume bleiben im Archiv.",
     },
     archive: {
       title: "Deine Ergebnisse im Archiv",
-      body: "Hier findest du abgeschlossene, abgebrochene und abgelaufene Aufgaben sowie vergangene Vorsatz-Zeiträume. Öffne einen Eintrag, um Details oder den erreichten Stand zu sehen. Auch teilweise erfüllte Ziele werden neutral festgehalten.",
+      body: "Abgeschlossene, abgebrochene und abgelaufene Aufgaben sowie vergangene Vorsatz-Zeiträume. Öffne einen Eintrag für Details. Auch Teilfortschritt bleibt neutral.",
     },
     settings: {
       title: "Deine App, deine Daten",
-      body: "Hier findest du Sprache, Orte, Zeitfenster, Erinnerungen an Vorsätze und Datensicherung, Rückgängig ohne Zeitlimit und den Hinweis am App-Symbol, falls unterstützt. Alle Daten liegen auf deinem Gerät, nicht auf einem Server. Sichere sie regelmäßig per Export; beim Import werden vorhandene Daten ersetzt. Die App funktioniert nach der Einrichtung offline. Du kannst die Einführung jederzeit wiederholen. Beim Abschluss werden alle Übungsdaten verworfen und du kehrst zur ursprünglichen Ansicht zurück.",
+      body: "Sprache, Orte, Zeitfenster, Erinnerungen, Rückgängig ohne Zeitlimit und App-Symbol-Hinweise (falls verfügbar). Deine Daten bleiben auf dem Gerät. Sichere sie regelmäßig; Import ersetzt vorhandene Daten unwiderruflich. Nach Einrichtung offline nutzbar. Einführung jederzeit wiederholbar; beim Abschluss werden Übungsdaten verworfen und du kehrst zur ursprünglichen Ansicht zurück.",
     },
   },
   board: {

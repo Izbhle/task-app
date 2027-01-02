@@ -92,26 +92,60 @@ export function ordered(s: State, active: boolean, now: number) {
         compare(a, b) || a.created - b.created || a.id.localeCompare(b.id),
     );
 }
+export type DrawCandidate = Pick<Ticket, "id" | "title">;
 type DrawResult = {
   id?: string;
   warnings: { title: string; reasons: DrawReason[] }[];
   outcome: "accepted" | "noMatch" | "empty";
 };
-export function draw(s: State, selected: string[], now: number): DrawResult {
-  s.selected = selected;
-  const list = ordered(s, false, now);
+function validPlaces(s: State, selected: string[]) {
+  return selected.filter((id) => s.places.some((place) => place.id === id));
+}
+export function previewDraw(s: State, selected: string[], now: number) {
+  const view = { ...s, selected: validPlaces(s, selected) };
+  const list = ordered(view, false, now);
   const warnings: DrawResult["warnings"] = [];
-  let picked: Ticket | undefined;
+  let candidate: DrawCandidate | null = null;
   for (const t of list) {
-    const why = reasons(t, s, now);
-    if (!why.length && !picked) picked = t;
-    if (why.length && critical(t, s, now))
+    const why = reasons(t, view, now);
+    if (!why.length && !candidate) candidate = { id: t.id, title: t.title };
+    if (why.length && critical(t, view, now))
       warnings.push({ title: t.title, reasons: why });
   }
+  return {
+    candidate,
+    warnings,
+    outcome: candidate ? "accepted" : list.length ? "noMatch" : "empty",
+  } satisfies Omit<DrawResult, "id"> & { candidate: DrawCandidate | null };
+}
+export function confirmDraw(
+  s: State,
+  selected: string[],
+  now: number,
+  expected: DrawCandidate | null,
+): DrawResult | { outcome: "stale" } {
+  const preview = previewDraw(s, selected, now);
+  if (
+    preview.candidate?.id !== expected?.id ||
+    preview.candidate?.title !== expected?.title
+  )
+    return { outcome: "stale" };
+  s.selected = validPlaces(s, selected);
+  const picked = s.tasks.find((t) => t.id === preview.candidate?.id);
   if (picked) picked.accepted = now;
   return {
     id: picked?.id,
-    warnings,
-    outcome: picked ? "accepted" : list.length ? "noMatch" : "empty",
+    warnings: preview.warnings,
+    outcome: preview.outcome,
   };
+}
+export function draw(s: State, selected: string[], now: number): DrawResult {
+  const result = confirmDraw(
+    s,
+    selected,
+    now,
+    previewDraw(s, selected, now).candidate,
+  );
+  if (result.outcome === "stale") throw new Error("Unchanged draw preview");
+  return result;
 }

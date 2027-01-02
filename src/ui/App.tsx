@@ -20,7 +20,12 @@ import { useEnvironment } from "./EnvironmentProvider";
 import { useLocale } from "../i18n/LanguageProvider";
 import { frequencies, periodStart } from "../domain/calendar";
 import { type Goal, type Ticket } from "../domain/model";
-import { critical, draw, reasons } from "../domain/schedule";
+import {
+  critical,
+  confirmDraw,
+  previewDraw,
+  reasons,
+} from "../domain/schedule";
 import { Boards, boards, icons, type Board } from "./Boards";
 import { GoalEditor, TaskEditor } from "./Editors";
 import { Modal, Picker } from "./controls";
@@ -229,6 +234,7 @@ function Planner({
   const [settings, configure] = useState(view.settings);
   const [editor, edit] = useState<Editor>();
   const [places, setPlaces] = useState<string[]>([]);
+  const [drawChanged, setDrawChanged] = useState(false);
   const [showWarnings, warn] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -387,12 +393,24 @@ function Planner({
     : [];
   const props = { data, now, save, close: () => edit(undefined) };
   const active = board === "Aktuell";
+  const selectedPlaces = places.filter((id) =>
+    data.places.some((place) => place.id === id),
+  );
+  const preview =
+    editor?.type === "draw"
+      ? previewDraw(data, selectedPlaces, now)
+      : undefined;
   async function takeNext() {
-    let result: ReturnType<typeof draw> | undefined;
+    if (!preview) return;
+    let result: ReturnType<typeof confirmDraw> | undefined;
     const ok = await save((s, n) => {
-      result = draw(s, places, n);
+      result = confirmDraw(s, selectedPlaces, n, preview.candidate);
     });
     if (!ok || !result) return;
+    if (result.outcome === "stale") {
+      setDrawChanged(true);
+      return;
+    }
     edit(undefined);
     warn(!!result.warnings.length);
     notify(
@@ -408,6 +426,7 @@ function Planner({
   function primary() {
     if (active) {
       setPlaces(data?.selected ?? []);
+      setDrawChanged(false);
       edit({ type: "draw" });
     } else edit(board === "Vorgeplant" ? { type: "task" } : { type: "goal" });
   }
@@ -545,7 +564,11 @@ function Planner({
               {active && warnings.length > 0 && (
                 <Alert
                   severity="error"
-                  sx={{ mb: 1 }}
+                  sx={{
+                    mb: 1,
+                    overflowWrap: "anywhere",
+                    "& .MuiAlert-message": { minWidth: 0 },
+                  }}
                   closeText={text.close}
                   onClose={() => warn(false)}
                 >
@@ -644,13 +667,26 @@ function Planner({
           })}
         </BottomNavigation>
       </Box>
-      {editor?.type === "draw" && (
+      {editor?.type === "draw" && preview && (
         <Modal
           title={text.drawWhere}
           close={props.close}
           actions={
-            <Button variant="contained" onClick={takeNext}>
-              {text.drawTask}
+            <Button
+              variant="contained"
+              onClick={(event) => {
+                if (event.detail <= 1) void takeNext();
+              }}
+              sx={{
+                minWidth: 0,
+                maxWidth: "100%",
+                overflowWrap: "anywhere",
+                whiteSpace: "normal",
+              }}
+            >
+              {preview.candidate
+                ? text.drawTask(preview.candidate.title)
+                : text.drawSavePlaces}
             </Button>
           }
         >
@@ -663,12 +699,21 @@ function Planner({
             label={text.places}
             emptyLabel={text.noPlacesSelected}
             options={data.places}
-            value={places}
-            change={setPlaces}
+            value={selectedPlaces}
+            change={(next) => {
+              setPlaces(next);
+              setDrawChanged(false);
+            }}
           />
           <Typography variant="body2" color="text.secondary">
             {text.drawNoPlaces}
           </Typography>
+          {drawChanged && <Alert severity="info">{text.drawChanged}</Alert>}
+          {!preview.candidate && (
+            <Typography role="status">
+              {preview.outcome === "empty" ? text.drawEmpty : text.drawNoMatch}
+            </Typography>
+          )}
         </Modal>
       )}
       {editor?.type === "task" && (

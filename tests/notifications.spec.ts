@@ -37,7 +37,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
     await button(page, "Passende Aufgabe finden").click();
-    await button(page, "Passende Aufgabe automatisch übernehmen").click();
+    await button(page, "Ortsauswahl speichern").click();
 
     const region = page.getByRole("region", { name: "Meldungen" });
     const first = region.getByRole("group", { name: "Einheit abgeschlossen" });
@@ -124,7 +124,7 @@ test("T07 a non-undo notification still expires automatically", async ({
   await page.goto("./");
   await skipFirstTour(page);
   await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Passende Aufgabe automatisch übernehmen").click();
+  await button(page, "Ortsauswahl speichern").click();
   const region = page.getByRole("region", { name: "Meldungen" });
   await expect(region.getByRole("status")).toHaveText(
     "Keine Aufgaben mehr im Aufgabenpool",
@@ -145,12 +145,12 @@ test("T07 informational toasts coexist and expire from their own arrival", async
     name: "Keine Aufgaben mehr im Aufgabenpool",
   });
   await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Passende Aufgabe automatisch übernehmen").click();
+  await button(page, "Ortsauswahl speichern").click();
   await expect(messages).toHaveCount(1);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1500);
   await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Passende Aufgabe automatisch übernehmen").click();
+  await button(page, "Ortsauswahl speichern").click();
   await expect(messages).toHaveCount(2);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1800);

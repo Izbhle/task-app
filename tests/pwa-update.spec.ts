@@ -298,7 +298,7 @@ test("T18 newer informational toast does not remove a pending undo update guard"
     await button(page, "Einheit abgeschlossen").click();
     await expect(button(page, "Rückgängig")).toBeVisible();
     await button(page, "Passende Aufgabe finden").click();
-    await button(page, "Passende Aufgabe automatisch übernehmen").click();
+    await button(page, "Ortsauswahl speichern").click();
     const info = page.getByRole("group", {
       name: "Keine Aufgaben mehr im Aufgabenpool",
     });

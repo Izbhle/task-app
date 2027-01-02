@@ -15,11 +15,13 @@ export const releaseNotes: readonly ReleaseNote[] = [
         "Vorsätze, ihre Fortschrittsanzeige und zugehörige Aktionen verwenden jetzt ein warmes, dezentes Kupferorange statt Violett.",
         "In der installierten iOS-App ist auch der ausgewählte Tab an beiden Enden vollständig gerundet.",
         "Hinweiszahlen für kritische Aufgaben am App-Symbol lassen sich in den Einstellungen mit der nötigen iOS-Berechtigung aktivieren.",
+        "Die Aufgabensuche zeigt den Namen der nächsten passenden Aufgabe direkt auf der Schaltfläche. Kürzere Texte erleichtern die Orientierung.",
       ],
       en: [
         "Goals, their progress and related actions now use restrained warm copper-orange instead of purple.",
         "In the installed iOS app, the selected tab now has fully rounded ends too.",
         "Enable critical-task badges on the app icon in Settings with the required iOS permission.",
+        "The matching-task button shows the exact task name before adding it. Shorter text makes the app easier to navigate.",
       ],
     },
   },

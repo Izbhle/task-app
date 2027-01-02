@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { empty, newGoal, newTicket, type Profile } from "./model";
 import { day, isoWeek, local, monday } from "./calendar";
-import { critical, draw, effective, ordered, reasons } from "./schedule";
+import {
+  critical,
+  draw,
+  confirmDraw,
+  previewDraw,
+  effective,
+  ordered,
+  reasons,
+} from "./schedule";
 import {
   closePeriod,
   endTask,
@@ -36,6 +44,7 @@ describe("planning", () => {
   it("T03 combines places and profiles as two separate unions", () => {
     const { s, t, work } = fixture();
     s.profiles.push({ ...work, id: "late", start: 1020, end: 1200 });
+    s.places.push({ id: "A", name: "A" }, { id: "B", name: "B" });
     s.tasks[0].places = ["A", "B"];
     t.profiles.push("late");
     s.selected = ["B"];
@@ -92,6 +101,52 @@ describe("planning", () => {
     expect(draw(s, [], now).outcome).toBe("noMatch");
     s.tasks = [{ ...t, accepted: now }];
     expect(draw(s, [], now).outcome).toBe("empty");
+  });
+  it("preview is pure and confirms only the exact first eligible identity and title", () => {
+    const s = empty(now);
+    s.places.push({ id: "home", name: "Home" });
+    s.tasks = [
+      { ...task("A"), title: "Same", priority: "Hoch", places: ["home"] },
+      { ...task("B"), title: "Same" },
+    ];
+    const before = structuredClone(s);
+    const home = previewDraw(s, ["home"], now);
+    expect(home.candidate).toEqual({ id: "A", title: "Same" });
+    expect(previewDraw(s, [], now).candidate).toEqual({
+      id: "B",
+      title: "Same",
+    });
+    expect(s).toEqual(before);
+    expect(confirmDraw(s, [], now, home.candidate)).toEqual({
+      outcome: "stale",
+    });
+    expect(s).toEqual(before);
+    s.tasks[0].title = "Renamed";
+    expect(confirmDraw(s, ["home"], now, home.candidate)).toEqual({
+      outcome: "stale",
+    });
+    expect(s.tasks.every((t) => t.accepted === null)).toBe(true);
+    const current = previewDraw(s, ["home"], now);
+    expect(confirmDraw(s, ["home"], now, current.candidate)).toMatchObject({
+      id: "A",
+      outcome: "accepted",
+    });
+    expect(s.tasks[1].accepted).toBeNull();
+  });
+  it("stale time and no-match confirmations never silently add another task", () => {
+    const s = empty(now);
+    s.tasks = [{ ...task("A"), important: true, due: now + 1000 }, task("B")];
+    const current = previewDraw(s, [], now);
+    expect(current.candidate?.id).toBe("A");
+    expect(confirmDraw(s, [], now + 1000, current.candidate)).toEqual({
+      outcome: "stale",
+    });
+    expect(confirmDraw(s, [], now + 1000, null)).toEqual({ outcome: "stale" });
+    expect(s.tasks.every((t) => t.accepted === null)).toBe(true);
+    const next = previewDraw(s, [], now + 1000);
+    expect(confirmDraw(s, [], now + 1000, next.candidate)).toMatchObject({
+      id: "B",
+    });
   });
   it("T08/T11 ranks critical by deadline and active regular by acceptance", () => {
     const s = empty(now);

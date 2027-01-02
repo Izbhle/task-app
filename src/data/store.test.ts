@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { it, expect } from "vitest";
 import { createStore, parseBackup, serialize } from "./store";
 import { newTicket, newGoal } from "../domain/model";
-import { draw } from "../domain/schedule";
+import { draw, confirmDraw, previewDraw } from "../domain/schedule";
 import { endTask, saveTicket, replaceLinks } from "../domain/changes";
 
 const now = Date.parse("2027-01-06T16:00:00Z");
@@ -209,5 +209,40 @@ it("uses the same validation, stale-write and undo rules in practice without aff
     initial.snapshot.data,
   );
   expect((await db.transact()).snapshot).toEqual(real.snapshot);
+  db.close();
+});
+
+it("named candidate transaction safely rejects expiry and workspace revision changes", async () => {
+  let clock = now;
+  const db = createStore(() => clock, "named-draw");
+  const other = { ...t, id: crypto.randomUUID(), title: "Next" };
+  const { snapshot } = await db.transact(0, (s) => {
+    saveTicket(s, { ...t, important: true, due: now + 1000 }, now);
+    saveTicket(s, other, now);
+  });
+  const expected = previewDraw(snapshot.data, [], now).candidate;
+  expect(expected?.id).toBe(t.id);
+  clock += 1000;
+  let outcome: string | undefined;
+  const refreshed = await db.transact(snapshot.version, (s, n) => {
+    outcome = confirmDraw(s, [], n, expected).outcome;
+  });
+  expect(outcome).toBe("stale");
+  expect(refreshed.snapshot.data.tasks[0].accepted).toBeNull();
+  const next = previewDraw(refreshed.snapshot.data, [], clock).candidate;
+  expect(next?.id).toBe(other.id);
+  await db.transact(refreshed.snapshot.version, (s) => {
+    s.tasks[0].title = "Renamed";
+  });
+  await expect(
+    db.transact(refreshed.snapshot.version, (s, n) =>
+      confirmDraw(s, [], n, next),
+    ),
+  ).rejects.toThrow();
+  const renamed = await db.transact();
+  expect(renamed.snapshot.data.tasks[0].accepted).toBeNull();
+  expect(confirmDraw(renamed.snapshot.data, [], clock, next)).toEqual({
+    outcome: "stale",
+  });
   db.close();
 });

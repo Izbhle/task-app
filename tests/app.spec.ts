@@ -38,7 +38,7 @@ test("T01 T08 T10 T18 T20 offline cold start, draw, notes and undo", async ({
   await page.close();
   await cold.goto("./");
   await button(cold, "Passende Aufgabe finden").click();
-  await button(cold, "Passende Aufgabe automatisch übernehmen").dblclick();
+  await button(cold, "„Paket holen“ übernehmen").dblclick();
   await expect(cold.getByText("Paket holen", { exact: true })).toBeVisible();
   await expect(cold.getByText("Karte schreiben")).toHaveCount(0);
   const task = cold.getByRole("button", { name: /Paket holen/ });
@@ -89,7 +89,7 @@ test("T02 T15 place selection cancels and settings return to previous board", as
   await button(page, "Abbrechen").click();
   await button(page, "Passende Aufgabe finden").click();
   await expect(page.getByRole("combobox")).toHaveText("Keine Orte ausgewählt");
-  await button(page, "Passende Aufgabe automatisch übernehmen").click();
+  await button(page, "Ortsauswahl speichern").click();
   await expect(
     page.getByText("Keine Aufgaben mehr im Aufgabenpool"),
   ).toBeVisible();
