@@ -235,6 +235,9 @@ function Planner({
   const [editor, edit] = useState<Editor>();
   const [places, setPlaces] = useState<string[]>([]);
   const [drawChanged, setDrawChanged] = useState(false);
+  const previousPreview = useRef<string | undefined>(undefined);
+  const pointerChoice = useRef<string | undefined>(undefined);
+  const keyboardChoice = useRef<string | undefined>(undefined);
   const [showWarnings, warn] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -357,6 +360,28 @@ function Planner({
     }
   }
   const cueSettings = Boolean(pendingChapter?.settings);
+  const selectedPlaces = places.filter((id) =>
+    data?.places.some((place) => place.id === id),
+  );
+  const preview =
+    data && editor?.type === "draw"
+      ? previewDraw(data, selectedPlaces, now)
+      : undefined;
+  const previewKey = preview ? JSON.stringify(preview.candidate) : undefined;
+  useEffect(() => {
+    if (
+      previousPreview.current !== undefined &&
+      previewKey !== undefined &&
+      previousPreview.current !== previewKey
+    )
+      setDrawChanged(true);
+    previousPreview.current = previewKey;
+    if (previewKey === undefined) {
+      pointerChoice.current = undefined;
+      keyboardChoice.current = undefined;
+    }
+  }, [previewKey]);
+
   if (!data)
     return (
       <Box p={3}>
@@ -393,13 +418,6 @@ function Planner({
     : [];
   const props = { data, now, save, close: () => edit(undefined) };
   const active = board === "Aktuell";
-  const selectedPlaces = places.filter((id) =>
-    data.places.some((place) => place.id === id),
-  );
-  const preview =
-    editor?.type === "draw"
-      ? previewDraw(data, selectedPlaces, now)
-      : undefined;
   async function takeNext() {
     if (!preview) return;
     let result: ReturnType<typeof confirmDraw> | undefined;
@@ -427,6 +445,8 @@ function Planner({
     if (active) {
       setPlaces(data?.selected ?? []);
       setDrawChanged(false);
+      pointerChoice.current = undefined;
+      keyboardChoice.current = undefined;
       edit({ type: "draw" });
     } else edit(board === "Vorgeplant" ? { type: "task" } : { type: "goal" });
   }
@@ -673,9 +693,46 @@ function Planner({
           close={props.close}
           actions={
             <Button
+              key={previewKey}
               variant="contained"
+              // A new candidate is a new actionable element. An activation
+              // started on the old name cannot be retargeted to the new one.
+              onPointerDown={(event) => {
+                if (event.isPrimary) {
+                  pointerChoice.current = previewKey;
+                  keyboardChoice.current = undefined;
+                }
+              }}
+              onPointerCancel={() => {
+                pointerChoice.current = undefined;
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                if (event.repeat) {
+                  event.preventDefault();
+                  return;
+                }
+                keyboardChoice.current = previewKey;
+              }}
+              onKeyUp={(event) => {
+                if (event.key === " " && keyboardChoice.current !== previewKey)
+                  event.preventDefault();
+              }}
               onClick={(event) => {
-                if (event.detail <= 1) void takeNext();
+                const started =
+                  event.detail === 0
+                    ? keyboardChoice.current
+                    : pointerChoice.current;
+                pointerChoice.current = undefined;
+                keyboardChoice.current = undefined;
+                // Detail zero also supports direct assistive activation.
+                if (
+                  event.detail > 1 ||
+                  (started !== previewKey &&
+                    (started !== undefined || event.detail !== 0))
+                )
+                  return;
+                void takeNext();
               }}
               sx={{
                 minWidth: 0,

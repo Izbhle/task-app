@@ -119,3 +119,48 @@ test("expired displayed task requires a fresh explicit tap rather than silently 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Second task", { exact: true })).toBeVisible();
 });
+
+for (const activation of ["pointer", "keyboard"] as const) {
+  test(`preview refresh during held ${activation} cannot accept the replacement`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2027-01-30T12:00:00+01:00"));
+    await page.goto("./");
+    await skipFirstTour(page);
+    await task(page, "First choice", undefined, true);
+    await task(page, "Other choice");
+    await match(page);
+    const first = named(page, "First choice");
+    await expect(first).toBeVisible();
+    if (activation === "pointer") {
+      const bounds = (await first.boundingBox())!;
+      await page.mouse.move(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height / 2,
+      );
+      await page.mouse.down();
+    } else {
+      await first.focus();
+      await page.keyboard.down("Space");
+    }
+    await page.clock.setFixedTime(new Date("2027-01-30T12:01:00+01:00"));
+    // Actual workspace refresh, not a bypass of the live preview.
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const replacement = named(page, "Other choice");
+    await expect(replacement).toBeVisible();
+    await expect(
+      page.getByText(
+        "Die passende Aufgabe hat sich geändert. Prüfe die neue Auswahl.",
+      ),
+    ).toBeVisible();
+    if (activation === "pointer") await page.mouse.up();
+    else await page.keyboard.up("Space");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(
+      page.locator("main").getByText("Other choice", { exact: true }),
+    ).toHaveCount(0);
+    await replacement.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText("Other choice", { exact: true })).toBeVisible();
+  });
+}
