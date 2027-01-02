@@ -28,15 +28,14 @@ export const en = {
   newTask: "New task",
   newGoal: "New goal",
   drawWhere: "Where are you?",
-  drawTask: "Auto-add matching task",
-  drawMultiple: "You can select more than one place.",
+  drawTask: (title: string) => `Add “${title}”`,
+  drawSavePlaces: "Save places",
+  drawChanged: "The matching task changed. Check the new choice.",
+  drawMultiple: "Select one or more places.",
   drawAddPlaces: "You can add places in Settings.",
-  drawNoPlaces:
-    "With no place selected, only tasks without a place restriction are eligible.",
-  drawActionHelp:
-    "The first eligible task is moved to Now once, automatically, by urgency, priority and order. There is no preview.",
-  timeWindowsHelp:
-    "Recurring time windows with weekdays and hours. Linked tasks can be automatically selected only during a matching window.",
+  drawNoPlaces: "No selection: only tasks without place restrictions.",
+  drawActionHelp: "The app shows the first eligible task. Add it to Now.",
+  timeWindowsHelp: "Weekdays and hours limit automatic task selection.",
   defaultCountProtected:
     "The target count must stay above the units already completed.",
   drawNoMatch: "No matching task available right now",
@@ -236,10 +235,9 @@ export const en = {
     "Select the highlighted gear at the top right to open this step.",
   tourCancelTransition: (step: number) => `Return to step ${step}`,
   tourProgress: (step: number, total: number) => `Step ${step} of ${total}`,
-  tourDialogHint:
-    "Try this feature. Changes affect only your practice session.",
+  tourDialogHint: "Changes affect only practice.",
   tourBackupHint:
-    "Practice never opens or saves files. Outside the tour, you can back up and restore your data here.",
+    "No files in practice. Back up and restore your data here after the tour.",
   tourLanguageHint: "Change your language in the regular Settings.",
   tourSamples: {
     place: "Home",
@@ -254,35 +252,35 @@ export const en = {
   tour: {
     pool: {
       title: "Your task pool",
-      body: "Collect tasks here, even without a date. Create any practice task: a title is enough. More options include priority, places, time windows and deadlines. The last chance can be earlier than the deadline. Reorder tasks, move an existing one to Now, or create one directly there. Manual selection bypasses place and time filters.",
+      body: "Collect tasks, even without a date. Create a practice task: a title is enough. More options: priority, places, time windows, deadlines. The last chance can precede the deadline. Reorder tasks, move one to Now or create one there. Manual selection bypasses place and time filters.",
     },
     contexts: {
       title: "Where and when does a task fit?",
-      body: "Set up named places and recurring time windows with weekdays and hours. The app asks where you are without looking up your location. A task without restrictions is available anywhere, anytime. Try editing the examples.",
+      body: "Set places and recurring time windows (days and hours). The app asks for places, never looks up your location. Unrestricted tasks are available anywhere, anytime. Edit the examples.",
     },
     draw: {
       title: "Take a matching task",
-      body: "Now shows accepted tasks and open goals. Start finding a task and choose one or more places. The app takes exactly one eligible task: important deadlines first from 48 hours before the last chance, then priority and order. If no task matches, the pool stays unchanged. Give it a try!",
+      body: "Now shows accepted tasks and open goals. Choose places and add the displayed task. Important tasks take precedence from 48 hours before their last chance (earliest last chance first). Otherwise priority and pool order decide. No match leaves the pool unchanged.",
     },
     finish: {
       title: "Work on tasks",
-      body: "Open an active task. Add notes, complete it or cancel it. The outcome appears in Archive; the notification lets you undo it if needed. You can have several active tasks at once.",
+      body: "Open a task: add notes, complete or cancel it. Outcomes go to Archive; the notification offers Undo. Several tasks can be active.",
     },
     goals: {
       title: "Recurring goals",
-      body: "Set goals for every day, week or month here. They reset at midnight, on Mondays or on the first of the month. The default target describes what you want to do; its count sets how many times it should count per period. Create or edit a practice goal.",
+      body: "Goals reset daily at midnight, on Mondays or on the first of the month. Default target: what to do; count: how often per period. Create or edit a practice goal.",
     },
     currentGoal: {
       title: "Change only this period",
-      body: "Open a goal in Now. Adjust its target or count for this period only, record a unit or skip the period. The next repeat uses the default target. Completed and skipped periods remain in Archive.",
+      body: "Open a goal in Now. Change this period’s target or count, record a unit or skip it. The next repeat uses the default target. Completed and skipped periods remain in Archive.",
     },
     archive: {
       title: "Your outcomes in Archive",
-      body: "Find completed, cancelled and expired tasks and past goal periods here. Open an entry to see its details or progress. Partial goal progress is recorded neutrally, too.",
+      body: "Completed, cancelled and expired tasks and past goal periods. Open any entry for details. Partial goal progress is recorded neutrally.",
     },
     settings: {
       title: "Your app, your data",
-      body: "Find language, places, time windows, goal and backup reminders, unlimited undo and app icon badges (where supported) here. Your data stays on this device, not on a server. Back it up regularly; importing replaces existing data. The app works offline after setup. Replay this tour any time. When you finish, all practice data is discarded and you return to the view where you started.",
+      body: "Language, places, time windows, reminders, unlimited undo and app icon badges (where supported). Data stays on this device. Back up regularly; importing replaces existing data and cannot be undone. Works offline after setup. Replay the tour any time; finishing discards practice data and returns you to the starting view.",
     },
   },
   board: {

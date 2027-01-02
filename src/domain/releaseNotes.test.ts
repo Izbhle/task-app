@@ -125,4 +125,8 @@ it("describes the copper goal accent in both languages for the combined next ver
   );
   expect(notes[0].changes.en.join(" ")).toContain("required iOS permission");
   expect(notes[0].changes.de.join(" ")).toContain("nötigen iOS-Berechtigung");
+  expect(notes[0].changes.en.join(" ")).toContain("exact task name");
+  expect(notes[0].changes.de.join(" ")).toContain(
+    "Namen der nächsten passenden Aufgabe",
+  );
 });

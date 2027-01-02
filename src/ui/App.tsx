@@ -20,7 +20,12 @@ import { useEnvironment } from "./EnvironmentProvider";
 import { useLocale } from "../i18n/LanguageProvider";
 import { frequencies, periodStart } from "../domain/calendar";
 import { type Goal, type Ticket } from "../domain/model";
-import { critical, draw, reasons } from "../domain/schedule";
+import {
+  critical,
+  confirmDraw,
+  previewDraw,
+  reasons,
+} from "../domain/schedule";
 import { Boards, boards, icons, type Board } from "./Boards";
 import { GoalEditor, TaskEditor } from "./Editors";
 import { Modal, Picker } from "./controls";
@@ -229,6 +234,10 @@ function Planner({
   const [settings, configure] = useState(view.settings);
   const [editor, edit] = useState<Editor>();
   const [places, setPlaces] = useState<string[]>([]);
+  const [drawChanged, setDrawChanged] = useState(false);
+  const previousPreview = useRef<string | undefined>(undefined);
+  const pointerChoice = useRef<string | undefined>(undefined);
+  const keyboardChoice = useRef<string | undefined>(undefined);
   const [showWarnings, warn] = useState(false);
   const scroller = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -351,6 +360,28 @@ function Planner({
     }
   }
   const cueSettings = Boolean(pendingChapter?.settings);
+  const selectedPlaces = places.filter((id) =>
+    data?.places.some((place) => place.id === id),
+  );
+  const preview =
+    data && editor?.type === "draw"
+      ? previewDraw(data, selectedPlaces, now)
+      : undefined;
+  const previewKey = preview ? JSON.stringify(preview.candidate) : undefined;
+  useEffect(() => {
+    if (
+      previousPreview.current !== undefined &&
+      previewKey !== undefined &&
+      previousPreview.current !== previewKey
+    )
+      setDrawChanged(true);
+    previousPreview.current = previewKey;
+    if (previewKey === undefined) {
+      pointerChoice.current = undefined;
+      keyboardChoice.current = undefined;
+    }
+  }, [previewKey]);
+
   if (!data)
     return (
       <Box p={3}>
@@ -388,11 +419,16 @@ function Planner({
   const props = { data, now, save, close: () => edit(undefined) };
   const active = board === "Aktuell";
   async function takeNext() {
-    let result: ReturnType<typeof draw> | undefined;
+    if (!preview) return;
+    let result: ReturnType<typeof confirmDraw> | undefined;
     const ok = await save((s, n) => {
-      result = draw(s, places, n);
+      result = confirmDraw(s, selectedPlaces, n, preview.candidate);
     });
     if (!ok || !result) return;
+    if (result.outcome === "stale") {
+      setDrawChanged(true);
+      return;
+    }
     edit(undefined);
     warn(!!result.warnings.length);
     notify(
@@ -408,6 +444,9 @@ function Planner({
   function primary() {
     if (active) {
       setPlaces(data?.selected ?? []);
+      setDrawChanged(false);
+      pointerChoice.current = undefined;
+      keyboardChoice.current = undefined;
       edit({ type: "draw" });
     } else edit(board === "Vorgeplant" ? { type: "task" } : { type: "goal" });
   }
@@ -545,7 +584,11 @@ function Planner({
               {active && warnings.length > 0 && (
                 <Alert
                   severity="error"
-                  sx={{ mb: 1 }}
+                  sx={{
+                    mb: 1,
+                    overflowWrap: "anywhere",
+                    "& .MuiAlert-message": { minWidth: 0 },
+                  }}
                   closeText={text.close}
                   onClose={() => warn(false)}
                 >
@@ -644,13 +687,63 @@ function Planner({
           })}
         </BottomNavigation>
       </Box>
-      {editor?.type === "draw" && (
+      {editor?.type === "draw" && preview && (
         <Modal
           title={text.drawWhere}
           close={props.close}
           actions={
-            <Button variant="contained" onClick={takeNext}>
-              {text.drawTask}
+            <Button
+              key={previewKey}
+              variant="contained"
+              // A new candidate is a new actionable element. An activation
+              // started on the old name cannot be retargeted to the new one.
+              onPointerDown={(event) => {
+                if (event.isPrimary) {
+                  pointerChoice.current = previewKey;
+                  keyboardChoice.current = undefined;
+                }
+              }}
+              onPointerCancel={() => {
+                pointerChoice.current = undefined;
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                if (event.repeat) {
+                  event.preventDefault();
+                  return;
+                }
+                keyboardChoice.current = previewKey;
+              }}
+              onKeyUp={(event) => {
+                if (event.key === " " && keyboardChoice.current !== previewKey)
+                  event.preventDefault();
+              }}
+              onClick={(event) => {
+                const started =
+                  event.detail === 0
+                    ? keyboardChoice.current
+                    : pointerChoice.current;
+                pointerChoice.current = undefined;
+                keyboardChoice.current = undefined;
+                // Detail zero also supports direct assistive activation.
+                if (
+                  event.detail > 1 ||
+                  (started !== previewKey &&
+                    (started !== undefined || event.detail !== 0))
+                )
+                  return;
+                void takeNext();
+              }}
+              sx={{
+                minWidth: 0,
+                maxWidth: "100%",
+                overflowWrap: "anywhere",
+                whiteSpace: "normal",
+              }}
+            >
+              {preview.candidate
+                ? text.drawTask(preview.candidate.title)
+                : text.drawSavePlaces}
             </Button>
           }
         >
@@ -663,12 +756,21 @@ function Planner({
             label={text.places}
             emptyLabel={text.noPlacesSelected}
             options={data.places}
-            value={places}
-            change={setPlaces}
+            value={selectedPlaces}
+            change={(next) => {
+              setPlaces(next);
+              setDrawChanged(false);
+            }}
           />
           <Typography variant="body2" color="text.secondary">
             {text.drawNoPlaces}
           </Typography>
+          {drawChanged && <Alert severity="info">{text.drawChanged}</Alert>}
+          {!preview.candidate && (
+            <Typography role="status">
+              {preview.outcome === "empty" ? text.drawEmpty : text.drawNoMatch}
+            </Typography>
+          )}
         </Modal>
       )}
       {editor?.type === "task" && (
