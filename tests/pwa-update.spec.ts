@@ -284,6 +284,16 @@ test("T18 newer informational toast does not remove a pending undo update guard"
   const site = await serve();
   try {
     await open(page, site.candidate);
+    await button(page, "Aufgabenpool").click();
+    await button(page, "Neue Aufgabe").click();
+    await page
+      .getByLabel("Titel", { exact: true })
+      .fill("Update match fixture");
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    await page
+      .getByRole("group", { name: "Aufgabe zum Aufgabenpool hinzugefügt" })
+      .getByRole("button", { name: "Schließen" })
+      .click();
     await button(page, "Einstellungen").click();
     await page
       .getByRole("switch", { name: "Rückgängig ohne Zeitlimit" })
@@ -298,9 +308,9 @@ test("T18 newer informational toast does not remove a pending undo update guard"
     await button(page, "Einheit abgeschlossen").click();
     await expect(button(page, "Rückgängig")).toBeVisible();
     await button(page, "Passende Aufgabe finden").click();
-    await button(page, "Ortsauswahl speichern").click();
+    await button(page, "„Update match fixture“ übernehmen").click();
     const info = page.getByRole("group", {
-      name: "Keine Aufgaben mehr im Aufgabenpool",
+      name: "Aufgabe zu „Aktuell“ hinzugefügt",
     });
     await expect(info).toBeVisible();
     site.publish();

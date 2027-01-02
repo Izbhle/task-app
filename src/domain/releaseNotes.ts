@@ -9,6 +9,17 @@ export type ReleaseNote = {
 // changes; keep both languages together and preserve existing versions.
 export const releaseNotes: readonly ReleaseNote[] = [
   {
+    version: "v0.9.0",
+    changes: {
+      de: [
+        "Die Aufgabensuche zeigt direkt auf der inaktiven Schaltfläche, wenn keine passende Aufgabe verfügbar ist.",
+      ],
+      en: [
+        "The matching-task action is disabled and tells you when no task is available.",
+      ],
+    },
+  },
+  {
     version: "v0.8.9",
     changes: {
       de: [

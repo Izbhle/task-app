@@ -53,8 +53,8 @@ test("switches the UI language and keeps existing planner content", async ({
   await expect(
     page.getByRole("dialog", { name: "Where are you?" }),
   ).toBeVisible();
-  await button(page, "Save places").click();
-  await expect(page.getByText("No tasks left in the pool")).toBeVisible();
+  await expect(button(page, "Task pool empty")).toBeDisabled();
+  await button(page, "Cancel").click();
 
   await page.getByText("Rechnung prüfen", { exact: true }).click();
   await button(page, "Complete").click();

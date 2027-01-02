@@ -4,6 +4,26 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+async function prepareMatches(page: Page, count = 1) {
+  await button(page, "Aufgabenpool").click();
+  for (let n = 1; n <= count; n++) {
+    await button(page, "Neue Aufgabe").click();
+    await page
+      .getByLabel("Titel", { exact: true })
+      .fill("Matching fixture " + n);
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    await page
+      .getByRole("group", { name: "Aufgabe zum Aufgabenpool hinzugefügt" })
+      .getByRole("button", { name: "Schließen" })
+      .click();
+  }
+  await button(page, "Aktuell").click();
+}
+
+async function acceptMatch(page: Page, n: number) {
+  await button(page, "Passende Aufgabe finden").click();
+  await button(page, `„Matching fixture ${n}“ übernehmen`).click();
+}
 async function prepareGoal(page: Page, keepUndo = true) {
   await button(page, "Einstellungen").click();
   const permanent = page.getByRole("switch", {
@@ -32,17 +52,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "120%"),
     );
+    await prepareMatches(page);
     await prepareGoal(page);
     const before = (await page.getByRole("main").boundingBox())!;
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
-    await button(page, "Passende Aufgabe finden").click();
-    await button(page, "Ortsauswahl speichern").click();
+    await acceptMatch(page, 1);
 
     const region = page.getByRole("region", { name: "Meldungen" });
     const first = region.getByRole("group", { name: "Einheit abgeschlossen" });
     const second = region.getByRole("group", {
-      name: "Keine Aufgaben mehr im Aufgabenpool",
+      name: "Aufgabe zu „Aktuell“ hinzugefügt",
     });
     await expect(first.getByRole("status")).toBeVisible();
     await expect(second.getByRole("status")).toBeVisible();
@@ -123,11 +143,11 @@ test("T07 a non-undo notification still expires automatically", async ({
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
   await skipFirstTour(page);
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await prepareMatches(page);
+  await acceptMatch(page, 1);
   const region = page.getByRole("region", { name: "Meldungen" });
   await expect(region.getByRole("status")).toHaveText(
-    "Keine Aufgaben mehr im Aufgabenpool",
+    "Aufgabe zu „Aktuell“ hinzugefügt",
   );
   await page.mouse.move(0, 0);
   await page.clock.runFor(3500);
@@ -140,17 +160,16 @@ test("T07 informational toasts coexist and expire from their own arrival", async
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
   await skipFirstTour(page);
+  await prepareMatches(page, 2);
   const region = page.getByRole("region", { name: "Meldungen" });
   const messages = region.getByRole("group", {
-    name: "Keine Aufgaben mehr im Aufgabenpool",
+    name: "Aufgabe zu „Aktuell“ hinzugefügt",
   });
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await acceptMatch(page, 1);
   await expect(messages).toHaveCount(1);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1500);
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await acceptMatch(page, 2);
   await expect(messages).toHaveCount(2);
   await page.mouse.move(0, 0);
   await page.clock.runFor(1800);

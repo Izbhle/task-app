@@ -89,10 +89,8 @@ test("T02 T15 place selection cancels and settings return to previous board", as
   await button(page, "Abbrechen").click();
   await button(page, "Passende Aufgabe finden").click();
   await expect(page.getByRole("combobox")).toHaveText("Keine Orte ausgewählt");
-  await button(page, "Ortsauswahl speichern").click();
-  await expect(
-    page.getByText("Keine Aufgaben mehr im Aufgabenpool"),
-  ).toBeVisible();
+  await expect(button(page, "Aufgabenpool leer")).toBeDisabled();
+  await button(page, "Abbrechen").click();
 });
 test("T11 T12 weekly override snapshots without changing the template", async ({
   page,

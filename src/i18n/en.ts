@@ -29,7 +29,6 @@ export const en = {
   newGoal: "New goal",
   drawWhere: "Where are you?",
   drawTask: (title: string) => `Add “${title}”`,
-  drawSavePlaces: "Save places",
   drawChanged: "The matching task changed. Check the new choice.",
   drawMultiple: "Select one or more places.",
   drawAddPlaces: "You can add places in Settings.",
@@ -38,8 +37,8 @@ export const en = {
   timeWindowsHelp: "Weekdays and hours limit automatic task selection.",
   defaultCountProtected:
     "The target count must stay above the units already completed.",
-  drawNoMatch: "No matching task available right now",
-  drawEmpty: "No tasks left in the pool",
+  drawNoMatch: "No matching task",
+  drawEmpty: "Task pool empty",
   taskAccepted: "Task added to Now",
   noTimeWindow: "No time window",
   nowEmptyTitle: "All clear",
@@ -260,7 +259,7 @@ export const en = {
     },
     draw: {
       title: "Take a matching task",
-      body: "Now shows accepted tasks and open goals. Choose places and add the displayed task. Important tasks take precedence from 48 hours before their last chance (earliest last chance first). Otherwise priority and pool order decide. No match leaves the pool unchanged.",
+      body: "Now shows accepted tasks and open goals. Choose places and add the displayed task. Important tasks take precedence from 48 hours before their last chance (earliest last chance first). Otherwise priority and pool order decide. Without a match, the button is disabled.",
     },
     finish: {
       title: "Work on tasks",
