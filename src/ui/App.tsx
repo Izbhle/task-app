@@ -397,10 +397,12 @@ function Planner({
         )}
       </Box>
     );
-  const warnings = showWarnings
-    ? data.tasks.flatMap((t) => {
-        if (t.accepted !== null || !critical(t, data, now)) return [];
-        const why = reasons(t, data, now).map((reason) => {
+  function warningText(title: string, why: ReturnType<typeof reasons>) {
+    return (
+      title +
+      " – " +
+      why
+        .map((reason) => {
           switch (reason.kind) {
             case "place":
               return text.placeRequired(text.eitherPlace(reason.places));
@@ -412,17 +414,25 @@ function Planner({
                 timeLabel(reason.at),
               );
           }
-        });
-        return why.length ? [t.title + " – " + why.join(" · ")] : [];
+        })
+        .join(" · ")
+    );
+  }
+  const warnings = showWarnings
+    ? data.tasks.flatMap((t) => {
+        if (t.accepted !== null || !critical(t, data, now)) return [];
+        const why = reasons(t, data, now);
+        return why.length ? [warningText(t.title, why)] : [];
       })
     : [];
   const props = { data, now, save, close: () => edit(undefined) };
   const active = board === "Aktuell";
   async function takeNext() {
-    if (!preview) return;
+    if (!preview?.candidate) return;
+    const expected = preview.candidate;
     let result: ReturnType<typeof confirmDraw> | undefined;
     const ok = await save((s, n) => {
-      result = confirmDraw(s, selectedPlaces, n, preview.candidate);
+      result = confirmDraw(s, selectedPlaces, n, expected);
     });
     if (!ok || !result) return;
     if (result.outcome === "stale") {
@@ -431,15 +441,8 @@ function Planner({
     }
     edit(undefined);
     warn(!!result.warnings.length);
-    notify(
-      result.outcome === "accepted"
-        ? "taskAccepted"
-        : result.outcome === "noMatch"
-          ? "drawNoMatch"
-          : "drawEmpty",
-    );
+    notify("taskAccepted");
     if (result.id) focusCard(result.id);
-    else scroller.current?.scrollTo(0, 0);
   }
   function primary() {
     if (active) {
@@ -694,6 +697,7 @@ function Planner({
           actions={
             <Button
               key={previewKey}
+              disabled={!preview.candidate}
               variant="contained"
               // A new candidate is a new actionable element. An activation
               // started on the old name cannot be retargeted to the new one.
@@ -743,7 +747,9 @@ function Planner({
             >
               {preview.candidate
                 ? text.drawTask(preview.candidate.title)
-                : text.drawSavePlaces}
+                : preview.outcome === "empty"
+                  ? text.drawEmpty
+                  : text.drawNoMatch}
             </Button>
           }
         >
@@ -765,11 +771,21 @@ function Planner({
           <Typography variant="body2" color="text.secondary">
             {text.drawNoPlaces}
           </Typography>
-          {drawChanged && <Alert severity="info">{text.drawChanged}</Alert>}
-          {!preview.candidate && (
-            <Typography role="status">
-              {preview.outcome === "empty" ? text.drawEmpty : text.drawNoMatch}
-            </Typography>
+          {drawChanged && preview.candidate && (
+            <Alert severity="info">{text.drawChanged}</Alert>
+          )}
+          {!preview.candidate && preview.warnings.length > 0 && (
+            <Alert
+              severity="error"
+              sx={{
+                overflowWrap: "anywhere",
+                "& .MuiAlert-message": { minWidth: 0 },
+              }}
+            >
+              {preview.warnings.map((w, index) => (
+                <div key={index}>{warningText(w.title, w.reasons)}</div>
+              ))}
+            </Alert>
           )}
         </Modal>
       )}

@@ -27,7 +27,6 @@ export const de = {
   newGoal: "Neuer Vorsatz",
   drawWhere: "Wo bist du?",
   drawTask: (title: string) => `„${title}“ übernehmen`,
-  drawSavePlaces: "Ortsauswahl speichern",
   drawChanged:
     "Die passende Aufgabe hat sich geändert. Prüfe die neue Auswahl.",
   drawMultiple: "Mehrere Orte möglich",
@@ -39,8 +38,8 @@ export const de = {
     "Wochentage und Uhrzeiten begrenzen die automatische Aufgabenauswahl.",
   defaultCountProtected:
     "Die Zielanzahl bleibt höher als die bereits erreichten Einheiten.",
-  drawNoMatch: "Aktuell keine passende Aufgabe verfügbar",
-  drawEmpty: "Keine Aufgaben mehr im Aufgabenpool",
+  drawNoMatch: "Keine passende Aufgabe",
+  drawEmpty: "Aufgabenpool leer",
   taskAccepted: "Aufgabe zu „Aktuell“ hinzugefügt",
   noTimeWindow: "Kein Zeitfenster",
   nowEmptyTitle: "Alles frei",
@@ -264,7 +263,7 @@ export const de = {
     },
     draw: {
       title: "Eine passende Aufgabe übernehmen",
-      body: "„Aktuell“ zeigt angenommene Aufgaben und offene Vorsätze. Wähle Orte und übernimm die angezeigte Aufgabe. Wichtige Aufgaben haben ab 48 Stunden vor ihrer letzten Gelegenheit Vorrang (früheste letzte Gelegenheit zuerst). Ansonsten zählen Priorität und Reihenfolge im Pool. Ohne Treffer bleibt der Pool unverändert.",
+      body: "„Aktuell“ zeigt angenommene Aufgaben und offene Vorsätze. Wähle Orte und übernimm die angezeigte Aufgabe. Wichtige Aufgaben haben ab 48 Stunden vor ihrer letzten Gelegenheit Vorrang (früheste letzte Gelegenheit zuerst). Ansonsten zählen Priorität und Reihenfolge im Pool. Ohne Treffer bleibt die Schaltfläche inaktiv.",
     },
     finish: {
       title: "Aufgaben bearbeiten",

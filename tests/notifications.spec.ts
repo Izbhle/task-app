@@ -4,6 +4,29 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+async function prepareMatches(page: Page, count = 1) {
+  await button(page, "Aufgabenpool").click();
+  for (let n = 1; n <= count; n++) {
+    await button(page, "Neue Aufgabe").click();
+    await page
+      .getByLabel("Titel", { exact: true })
+      .fill("Matching fixture " + n);
+    await button(page, "Zum Aufgabenpool hinzufügen").click();
+    const planned = page.getByRole("group", {
+      name: "Aufgabe zum Aufgabenpool hinzugefügt",
+    });
+    await planned.getByRole("button", { name: "Schließen" }).click();
+    // Closing starts the real Fade exit; the disabled old row remains until
+    // onExited. Start the next fixture only once that row is actually gone.
+    await expect(planned).toHaveCount(0);
+  }
+  await button(page, "Aktuell").click();
+}
+
+async function acceptMatch(page: Page, n: number) {
+  await button(page, "Passende Aufgabe finden").click();
+  await button(page, `„Matching fixture ${n}“ übernehmen`).click();
+}
 async function prepareGoal(page: Page, keepUndo = true) {
   await button(page, "Einstellungen").click();
   const permanent = page.getByRole("switch", {
@@ -32,17 +55,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "120%"),
     );
+    await prepareMatches(page);
     await prepareGoal(page);
     const before = (await page.getByRole("main").boundingBox())!;
     await button(page, "Einheit abgeschlossen").click();
     await expect(page.getByText("1 von 3 Einheiten")).toBeVisible();
-    await button(page, "Passende Aufgabe finden").click();
-    await button(page, "Ortsauswahl speichern").click();
+    await acceptMatch(page, 1);
 
     const region = page.getByRole("region", { name: "Meldungen" });
     const first = region.getByRole("group", { name: "Einheit abgeschlossen" });
     const second = region.getByRole("group", {
-      name: "Keine Aufgaben mehr im Aufgabenpool",
+      name: "Aufgabe zu „Aktuell“ hinzugefügt",
     });
     await expect(first.getByRole("status")).toBeVisible();
     await expect(second.getByRole("status")).toBeVisible();
@@ -123,11 +146,11 @@ test("T07 a non-undo notification still expires automatically", async ({
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
   await skipFirstTour(page);
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await prepareMatches(page);
+  await acceptMatch(page, 1);
   const region = page.getByRole("region", { name: "Meldungen" });
   await expect(region.getByRole("status")).toHaveText(
-    "Keine Aufgaben mehr im Aufgabenpool",
+    "Aufgabe zu „Aktuell“ hinzugefügt",
   );
   await page.mouse.move(0, 0);
   await page.clock.runFor(3500);
@@ -140,23 +163,76 @@ test("T07 informational toasts coexist and expire from their own arrival", async
   await page.clock.install({ time: new Date("2027-01-30T12:00:00+01:00") });
   await page.goto("./");
   await skipFirstTour(page);
+  await prepareMatches(page, 2);
+  // Control the entire inter-arrival interval, including the second actual
+  // dialog interaction; CI wall time must not consume the toast lifetime.
+  await page.clock.pauseAt(new Date("2027-01-30T12:05:00+01:00"));
+  // This case is specifically unpaused expiry. A mouse click can leave
+  // the pointer over a newly revealed toast and MUI then resumes at half
+  // the duration. Keep the pointer outside the board and use real keyboard
+  // activation for both matching dialogs (pointer cases are covered above).
+  await page.mouse.move(0, 0);
+  const matchByKeyboard = async (n: number) => {
+    await button(page, "Passende Aufgabe finden").press("Enter");
+    await button(page, `„Matching fixture ${n}“ übernehmen`).press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await page.evaluate(() => {
+    const trace: string[] = [];
+    Object.assign(window, { toastTimerEvents: trace });
+    for (const kind of ["mouseenter", "mouseleave", "focusin", "focusout"]) {
+      document.addEventListener(
+        kind,
+        (event) => {
+          if (
+            trace.length < 24 &&
+            event.target instanceof Element &&
+            event.target.closest(".MuiSnackbar-root")
+          )
+            trace.push(kind + ":toast");
+        },
+        true,
+      );
+    }
+    for (const kind of ["focus", "blur"])
+      window.addEventListener(kind, (event) => {
+        if (event.target === window && trace.length < 24)
+          trace.push(kind + ":window");
+      });
+  });
   const region = page.getByRole("region", { name: "Meldungen" });
   const messages = region.getByRole("group", {
-    name: "Keine Aufgaben mehr im Aufgabenpool",
+    name: "Aufgabe zu „Aktuell“ hinzugefügt",
   });
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await matchByKeyboard(1);
   await expect(messages).toHaveCount(1);
-  await page.mouse.move(0, 0);
   await page.clock.runFor(1500);
-  await button(page, "Passende Aufgabe finden").click();
-  await button(page, "Ortsauswahl speichern").click();
+  await matchByKeyboard(2);
   await expect(messages).toHaveCount(2);
-  await page.mouse.move(0, 0);
-  await page.clock.runFor(1800);
-  await expect(messages).toHaveCount(1);
-  await page.clock.runFor(1800);
-  await expect(region).toHaveCount(0);
+  try {
+    // Split each original 1800ms advance at its expiry/exit boundary so
+    // React can commit the Fade exit before its timer advances. The total
+    // controlled intervals and coexistence assertions stay identical.
+    await page.clock.runFor(1600);
+    await page.clock.runFor(200);
+    await expect(messages).toHaveCount(1);
+    await expect(
+      messages.getByRole("button", { name: "Schließen" }),
+    ).toBeEnabled();
+    await page.clock.runFor(1400);
+    await page.clock.runFor(400);
+    await expect(region).toHaveCount(0);
+  } catch (error) {
+    const trace = await page.evaluate(
+      () =>
+        (window as unknown as { toastTimerEvents: string[] }).toastTimerEvents,
+    );
+    throw new Error(
+      "Unpaused toast expiry fixture interaction trace: " +
+        JSON.stringify(trace),
+      { cause: error },
+    );
+  }
 });
 
 test("T16 older undo toast expires independently while the newer one stays actionable", async ({

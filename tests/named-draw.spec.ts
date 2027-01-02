@@ -5,6 +5,22 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const named = (page: Page, title: string) =>
   button(page, `„${title}“ übernehmen`);
+const workspaceRow = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open("izbhle-task-app");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("workspace");
+          const get = tx.objectStore("workspace").get(1);
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => resolve(get.result);
+          tx.oncomplete = () => db.close();
+        };
+      }),
+  );
 async function task(page: Page, title: string, place?: string, timed = false) {
   await button(page, "Aufgabenpool").click();
   await button(page, "Neue Aufgabe").click();
@@ -57,16 +73,19 @@ test("single named preview follows places, no-match recovery and full narrow acc
   await task(page, title, "Büro", true);
   await match(page);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("status")).toHaveText(
-    "Aktuell keine passende Aufgabe verfügbar",
-  );
-  await expect(button(page, "Ortsauswahl speichern")).toBeEnabled();
-  await button(page, "Ortsauswahl speichern").click();
-  await expect(dialog).toHaveCount(0);
-  await expect(
-    page.locator("main").getByText(new RegExp(title + ".*Büro")),
-  ).toBeVisible();
-  await button(page, "Passende Aufgabe finden").click();
+  const unavailable = button(page, "Keine passende Aufgabe");
+  await expect(unavailable).toBeDisabled();
+  await expect(dialog.getByText(new RegExp(title + ".*Büro"))).toBeVisible();
+  const before = await workspaceRow(page);
+  const box = (await unavailable.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await unavailable.evaluate((element: HTMLButtonElement) => {
+    element.focus();
+    element.click();
+  });
+  await expect(unavailable).not.toBeFocused();
+  await expect(dialog).toBeVisible();
+  expect(await workspaceRow(page)).toEqual(before);
   await dialog.getByRole("combobox", { name: "Orte" }).click();
   await page.getByRole("option", { name: "Büro" }).click();
   await page.keyboard.press("Escape");
@@ -78,18 +97,29 @@ test("single named preview follows places, no-match recovery and full narrow acc
       (element) => element.scrollWidth <= element.clientWidth + 1,
     ),
   ).toBe(true);
-  await expect(button(page, "Ortsauswahl speichern")).toHaveCount(0);
+  await expect(unavailable).toHaveCount(0);
   await choice.focus();
   await expect(choice).toBeFocused();
   await choice.press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(title, { exact: true })).toBeVisible();
   await button(page, "Passende Aufgabe finden").click();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "Keine Aufgaben mehr im Aufgabenpool",
-  );
-  await button(page, "Ortsauswahl speichern").click();
+  const empty = button(page, "Aufgabenpool leer");
+  await expect(empty).toBeDisabled();
+  // Draft place changes do not persist when the pool is empty.
+  const after = await workspaceRow(page);
+  await dialog.getByRole("combobox", { name: "Orte" }).click();
+  await page.getByRole("option", { name: "Büro" }).click();
+  await page.keyboard.press("Escape");
+  await expect(empty).toBeDisabled();
+  await empty.evaluate((element: HTMLButtonElement) => element.click());
+  expect(await workspaceRow(page)).toEqual(after);
+  await button(page, "Abbrechen").click();
   await expect(dialog).toHaveCount(0);
+  await button(page, "Passende Aufgabe finden").click();
+  await expect(dialog.getByRole("combobox", { name: "Orte" })).toContainText(
+    "Büro",
+  );
 });
 
 test("expired displayed task requires a fresh explicit tap rather than silently accepting the next", async ({
@@ -164,3 +194,43 @@ for (const activation of ["pointer", "keyboard"] as const) {
     await expect(page.getByText("Other choice", { exact: true })).toBeVisible();
   });
 }
+
+test("English no-match is disabled and becomes a named choice when time eligibility changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.clock.setFixedTime(new Date("2027-01-30T12:00:00+01:00"));
+  await page.goto("./");
+  await skipFirstTour(page);
+  await button(page, "Aufgabenpool").click();
+  await button(page, "Neue Aufgabe").click();
+  await page.getByLabel("Titel", { exact: true }).fill("Tomorrow fixture");
+  await button(page, "Weitere Optionen").click();
+  const start = page.getByLabel("Verfügbar ab", { exact: true });
+  await start.fill("2027-01-31");
+  await start.blur();
+  await expect(start).toHaveValue("2027-01-31");
+  await button(page, "Zum Aufgabenpool hinzufügen").click();
+  await button(page, "Einstellungen").click();
+  await page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
+  await button(page, "Back to board").click();
+  await button(page, "Now").click();
+  await button(page, "Find a matching task").click();
+  const unavailable = button(page, "No matching task");
+  await expect(unavailable).toBeDisabled();
+  await button(page, "Cancel").focus();
+  await page.keyboard.press("Tab");
+  await expect(unavailable).not.toBeFocused();
+  const before = await workspaceRow(page);
+  await unavailable.evaluate((element: HTMLButtonElement) => element.click());
+  expect(await workspaceRow(page)).toEqual(before);
+  await page.clock.setFixedTime(new Date("2027-01-31T12:00:00+01:00"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const choice = button(page, "Add “Tomorrow fixture”");
+  await expect(choice).toBeEnabled();
+  await choice.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByText("Tomorrow fixture", { exact: true }),
+  ).toBeVisible();
+});
