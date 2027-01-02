@@ -277,6 +277,7 @@ function Planner({
   const [editor, edit] = useState<Editor>();
   const [places, setPlaces] = useState<string[]>([]);
   const [drawChanged, setDrawChanged] = useState(false);
+  const [practiceDrawPending, setPracticeDrawPending] = useState(false);
   const previousPreview = useRef<string | undefined>(undefined);
   const pointerChoice = useRef<string | undefined>(undefined);
   const keyboardChoice = useRef<string | undefined>(undefined);
@@ -463,9 +464,17 @@ function Planner({
       : undefined;
   const previewKey = preview ? JSON.stringify(preview.candidate) : undefined;
   useEffect(() => {
-    if (practice && stepRef.current === "drawAccept" && previewKey === "null")
+    // A successful acceptance removes the candidate from the next snapshot
+    // before its transaction result reaches the guide. Recover only after
+    // that result has had a chance to advance the tracked task milestone.
+    if (
+      practice &&
+      !practiceDrawPending &&
+      stepRef.current === "drawAccept" &&
+      previewKey === "null"
+    )
       moveStep("drawPlaces");
-  }, [practice, previewKey]);
+  }, [practice, practiceDrawPending, previewKey]);
   useEffect(() => {
     if (
       previousPreview.current !== undefined &&
@@ -529,19 +538,24 @@ function Planner({
     if (!preview?.candidate) return;
     const expected = preview.candidate;
     let result: ReturnType<typeof confirmDraw> | undefined;
-    const ok = await save((s, n) => {
-      result = confirmDraw(s, selectedPlaces, n, expected);
-    });
-    if (!ok || !result) return;
-    if (result.outcome === "stale") {
-      setDrawChanged(true);
-      return;
+    if (practice) setPracticeDrawPending(true);
+    try {
+      const ok = await save((s, n) => {
+        result = confirmDraw(s, selectedPlaces, n, expected);
+      });
+      if (!ok || !result) return;
+      if (result.outcome === "stale") {
+        setDrawChanged(true);
+        return;
+      }
+      if (result.id) tour?.act("drawAccept", result.id);
+      edit(undefined);
+      warn(!!result.warnings.length);
+      notify("taskAccepted");
+      if (result.id) focusCard(result.id);
+    } finally {
+      if (practice) setPracticeDrawPending(false);
     }
-    if (result.id) tour?.act("drawAccept", result.id);
-    edit(undefined);
-    warn(!!result.warnings.length);
-    notify("taskAccepted");
-    if (result.id) focusCard(result.id);
   }
   function primary() {
     if (active) {

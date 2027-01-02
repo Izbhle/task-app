@@ -264,8 +264,15 @@ for (const language of ["de", "en"] as const) {
     await click("nowTask", t.now);
     await click("drawOpen", t.match);
     await pick("drawPlaces", t.place, "Practice place");
+    // A real deselection may remove the candidate before confirmation; recover
+    // to the place picker, then accept the tracked task without resetting the guide.
+    await pick("drawAccept", t.place, "Practice place");
+    await step("drawPlaces");
+    await expect(button(page, t.accept)).toHaveCount(0);
+    await pick("drawPlaces", t.place, "Practice place");
     await click("drawAccept", t.accept);
     await step("taskOpen");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: /Practice task/ }).click();
     await click("taskComplete", t.complete);
     await click("archiveNav", t.archive);
