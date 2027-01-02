@@ -223,6 +223,21 @@ for (const scheme of ["light", "dark"] as const) {
       console.info("Compact switch event order:", events.join(" | "));
       throw error;
     }
+    const activation = await page.evaluate(
+      () =>
+        (window as unknown as { compactSwitchEvents: string[] })
+          .compactSwitchEvents,
+    );
+    // The real native label forwarding must reach the checkbox, not merely
+    // change the React state via a synthetic test shortcut.
+    expect(activation.some((event) => event.startsWith("click:switch:"))).toBe(
+      true,
+    );
+    expect(
+      activation.some((event) =>
+        event.startsWith("change:switch:checked=true"),
+      ),
+    ).toBe(true);
     await expect(deadline).toHaveValue("2027-01-30");
     await important.focus();
     await important.press("Space");

@@ -164,6 +164,9 @@ test("T07 informational toasts coexist and expire from their own arrival", async
   await page.goto("./");
   await skipFirstTour(page);
   await prepareMatches(page, 2);
+  // Control the entire inter-arrival interval, including the second actual
+  // dialog interaction; CI wall time must not consume the toast lifetime.
+  await page.clock.pauseAt(new Date("2027-01-30T12:05:00+01:00"));
   const region = page.getByRole("region", { name: "Meldungen" });
   const messages = region.getByRole("group", {
     name: "Aufgabe zu „Aktuell“ hinzugefügt",

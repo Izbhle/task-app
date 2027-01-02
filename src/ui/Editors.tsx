@@ -283,6 +283,24 @@ export function TaskEditor({
               />
               <FormControlLabel
                 label={text.importantHint}
+                onMouseDown={(event) => {
+                  // WebKit can blur a focused native date/time input during
+                  // label mousedown, moving the scrolled dialog under the
+                  // pointer before mouseup. Keep that one native edit focused
+                  // until the associated label's normal click activation.
+                  // This does not intercept touch scrolling or keyboard input.
+                  const focused =
+                    event.currentTarget.ownerDocument.activeElement;
+                  if (
+                    event.button === 0 &&
+                    focused instanceof HTMLInputElement &&
+                    (focused.type === "date" || focused.type === "time") &&
+                    event.currentTarget
+                      .closest('[role="dialog"]')
+                      ?.contains(focused)
+                  )
+                    event.preventDefault();
+                }}
                 control={
                   <Switch
                     checked={t.important}
